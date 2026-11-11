@@ -196,8 +196,8 @@ Use the theme variables, and the widget works in both light and dark mode:
 |---|---|
 | `--bg`, `--surface` | page background, widget background |
 | `--ink`, `--ink-soft`, `--rule` | text, secondary text, borders |
-| `--accent`, `--accent-soft` | main color (from `\definecolor{Accent}`) |
-| `--obs`, `--fig`, `--lemma`, `--ex` | the other preamble colors |
+| `--accent`, `--accent-soft` | main color (from `\definecolor{Accent}`; slate blue in dark mode) |
+| `--obs`, `--fig`, `--lemma`, `--ex` | the other preamble colors (the dark palette's own in dark mode) |
 | `--hot`, `--blue`, `--c1` … `--c5` | highlights and categorical colors |
 | `--font-serif`, `--font-sans`, `--font-mono` | the page fonts |
 | `--speed` | animation speed (0.5, 1 or 2) |

@@ -3,7 +3,8 @@
 /* ===================================================== */
 /* PALETTE                                               */
 /* The --base-* colors come from the preamble's         */
-/* \definecolor; in dark mode they lighten by themselves.*/
+/* \definecolor. Dark mode has a palette of its own:     */
+/* charcoal grey, cream text, slate blue, orange.        */
 /* ===================================================== */
 :root {
   --bg: #fbfaf7;
@@ -27,30 +28,30 @@
   color-scheme: light;
 }
 
+/* Dark mode: a neutral charcoal grey with cream text. The colors are set apart from the preamble's:
+   slate blue for headings and links, orange for remarks, sage for theorems, mauve for captions,
+   taupe for exercises, all readable on the grey (contrast 5.8:1 and above).
+   Figures are inverted only to 89%, so that their white background becomes the page grey
+   (1 - 0.89 = 0x1c/255) instead of a black rectangle. The same block is repeated below for the
+   dark mode chosen with the button. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #111516; --surface: #182022; --ink: #e4e7e4; --ink-soft: #a5aeab; --rule: #34403f;
-    --accent: color-mix(in oklab, var(--base-accent, #0b3a3e) 35%, #d8f1f2);
-    --obs: color-mix(in oklab, var(--base-obs, #9c5a12) 55%, #ffe2bf);
-    --fig: color-mix(in oklab, var(--base-fig, #6b3f73) 45%, #f3dcf8);
-    --lemma: color-mix(in oklab, var(--base-lemma, #4e7a3a) 50%, #e1f5d5);
-    --ex: color-mix(in oklab, var(--base-ex, #4a5560) 45%, #e8eef3);
+    --bg: #1c1c1c; --surface: #252525; --ink: #e8d8c9; --ink-soft: #ada399; --rule: #3a3a3a;
+    --accent: #98b3db; --accent-soft: #9dc1ee;
+    --obs: #f3701e; --fig: #cf9db8; --lemma: #9dbc8c; --ex: #b6a996;
     --hot: #ff7b6e; --blue: #8fb3ff;
     --c1: #ff7b6e; --c2: #6fd0d6; --c3: #8fb3ff; --c4: #e3a55c; --c5: #c9a0d3;
-    --tikz-filter: invert(1) hue-rotate(180deg);
+    --tikz-filter: invert(0.89) hue-rotate(180deg);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #111516; --surface: #182022; --ink: #e4e7e4; --ink-soft: #a5aeab; --rule: #34403f;
-  --accent: color-mix(in oklab, var(--base-accent, #0b3a3e) 35%, #d8f1f2);
-  --obs: color-mix(in oklab, var(--base-obs, #9c5a12) 55%, #ffe2bf);
-  --fig: color-mix(in oklab, var(--base-fig, #6b3f73) 45%, #f3dcf8);
-  --lemma: color-mix(in oklab, var(--base-lemma, #4e7a3a) 50%, #e1f5d5);
-  --ex: color-mix(in oklab, var(--base-ex, #4a5560) 45%, #e8eef3);
+  --bg: #1c1c1c; --surface: #252525; --ink: #e8d8c9; --ink-soft: #ada399; --rule: #3a3a3a;
+  --accent: #98b3db; --accent-soft: #9dc1ee;
+  --obs: #f3701e; --fig: #cf9db8; --lemma: #9dbc8c; --ex: #b6a996;
   --hot: #ff7b6e; --blue: #8fb3ff;
   --c1: #ff7b6e; --c2: #6fd0d6; --c3: #8fb3ff; --c4: #e3a55c; --c5: #c9a0d3;
-  --tikz-filter: invert(1) hue-rotate(180deg);
+  --tikz-filter: invert(0.89) hue-rotate(180deg);
   color-scheme: dark;
 }
 

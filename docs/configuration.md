@@ -71,7 +71,19 @@ The site palette comes from the preamble's `\definecolor` with these names:
 
 The theme button in the top bar cycles between automatic (the default: the site follows the light or dark mode of the device, also when it changes), light and dark; the choice is remembered by the browser.
 
-If your colors have other names, map them in `theme`, e.g. `theme: { accent: 'MainBlue' }`. In dark mode the colors are lightened automatically. Every `\definecolor` is also available to `\textcolor` and to widgets as `--tex-<Name>`.
+If your colors have other names, map them in `theme`, e.g. `theme: { accent: 'MainBlue' }`. Every `\definecolor` is also available to `\textcolor` and to widgets as `--tex-<Name>`.
+
+Dark mode does not use the preamble colors: it has a palette of its own, on a charcoal grey (`#1c1c1c`) with cream text (`#e8d8c9`):
+
+| theme color | dark mode | |
+|---|---|---|
+| `accent` | `#98b3db` | slate blue |
+| `obs` | `#f3701e` | orange |
+| `lemma` | `#9dbc8c` | sage |
+| `fig` | `#cf9db8` | mauve |
+| `ex` | `#b6a996` | taupe |
+
+TikZ figures and images are inverted, and their white background becomes the page grey.
 
 ## Math
 
