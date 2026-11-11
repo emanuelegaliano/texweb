@@ -157,6 +157,9 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
     colors: preamble.colors, theme: cfg.theme ?? {}, lang, t,
     repo: githubRepo(root, cfg),
   };
+  for (const key of Object.keys(site.theme.dark ?? {})) {
+    if (!DARK_KEYS.includes(key)) diag.warn(path.join(root, 'texweb.config.js'), 0, `theme.dark: unknown color "${key}" (known: ${DARK_KEYS.join(', ')})`);
+  }
   const visible = r.pages.filter((p) => p.kind !== 'index' || p.chunks.length);
   const order = r.pages.filter((p) => p.kind !== 'index');
   const written = new Set();
@@ -191,12 +194,26 @@ function writeEntry(cfg, widgets) {
 
 // ---------------------------------------------------------------------- template
 const THEME_KEYS = { accent: 'Accent', obs: 'ObsColor', fig: 'FigColor', lemma: 'LemmaColor', ex: 'ExColor' };
+// the colors of the dark palette that theme.dark in texweb.config.js can change
+export const DARK_KEYS = ['bg', 'surface', 'ink', 'ink-soft', 'rule', 'accent', 'accent-soft', 'obs', 'fig', 'lemma', 'ex', 'hot', 'blue', 'c1', 'c2', 'c3', 'c4', 'c5'];
 
-function themeCss(site) {
+export function themeCss(site) {
+  const { dark = {}, ...names } = site.theme;
   const vars = Object.entries(site.colors).map(([k, v]) => `--tex-${k}:${v};`);
   // the preamble's colors become the site palette (they can be remapped in texweb.config.js)
-  for (const [key, colorName] of Object.entries({ ...THEME_KEYS, ...site.theme })) {
+  for (const [key, colorName] of Object.entries({ ...THEME_KEYS, ...names })) {
     if (site.colors[colorName]) vars.push(`--base-${key}:${site.colors[colorName]};`);
+  }
+  // theme.dark: colors of the dark palette, as CSS colors or names of preamble colors
+  for (const [key, value] of Object.entries(dark)) {
+    if (DARK_KEYS.includes(key)) vars.push(`--dark-${key}:${site.colors[value] ?? value};`);
+  }
+  // figures are inverted so that their white background becomes the page background
+  const bg = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(site.colors[dark.bg] ?? dark.bg ?? '');
+  if (bg) {
+    const hex = bg[1].length === 3 ? [...bg[1]].map((c) => c + c).join('') : bg[1];
+    const mean = [0, 2, 4].reduce((s, i) => s + parseInt(hex.slice(i, i + 2), 16), 0) / 3 / 255;
+    vars.push(`--dark-tikz-filter:invert(${+(1 - mean).toFixed(3)}) hue-rotate(180deg);`);
   }
   return `:root{${vars.join('')}}`;
 }

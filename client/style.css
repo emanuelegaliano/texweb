@@ -32,26 +32,33 @@
    slate blue for headings and links, orange for remarks, sage for theorems, mauve for captions,
    taupe for exercises, all readable on the grey (contrast 5.8:1 and above).
    Figures are inverted only to 89%, so that their white background becomes the page grey
-   (1 - 0.89 = 0x1c/255) instead of a black rectangle. The same block is repeated below for the
-   dark mode chosen with the button. */
+   (1 - 0.89 = 0x1c/255) instead of a black rectangle. The --dark-* variables come from theme.dark
+   in texweb.config.js (with a new bg the build also adjusts the figure filter); without them the
+   palette is this one. The same block is repeated below for the dark mode chosen with the button. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #1c1c1c; --surface: #252525; --ink: #e8d8c9; --ink-soft: #ada399; --rule: #3a3a3a;
-    --accent: #98b3db; --accent-soft: #9dc1ee;
-    --obs: #f3701e; --fig: #cf9db8; --lemma: #9dbc8c; --ex: #b6a996;
-    --hot: #ff7b6e; --blue: #8fb3ff;
-    --c1: #ff7b6e; --c2: #6fd0d6; --c3: #8fb3ff; --c4: #e3a55c; --c5: #c9a0d3;
-    --tikz-filter: invert(0.89) hue-rotate(180deg);
+    --bg: var(--dark-bg, #1c1c1c); --surface: var(--dark-surface, #252525); --rule: var(--dark-rule, #3a3a3a);
+    --ink: var(--dark-ink, #e8d8c9); --ink-soft: var(--dark-ink-soft, #ada399);
+    --accent: var(--dark-accent, #98b3db); --accent-soft: var(--dark-accent-soft, #9dc1ee);
+    --obs: var(--dark-obs, #f3701e); --fig: var(--dark-fig, #cf9db8);
+    --lemma: var(--dark-lemma, #9dbc8c); --ex: var(--dark-ex, #b6a996);
+    --hot: var(--dark-hot, #ff7b6e); --blue: var(--dark-blue, #8fb3ff);
+    --c1: var(--dark-c1, #ff7b6e); --c2: var(--dark-c2, #6fd0d6); --c3: var(--dark-c3, #8fb3ff);
+    --c4: var(--dark-c4, #e3a55c); --c5: var(--dark-c5, #c9a0d3);
+    --tikz-filter: var(--dark-tikz-filter, invert(0.89) hue-rotate(180deg));
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #1c1c1c; --surface: #252525; --ink: #e8d8c9; --ink-soft: #ada399; --rule: #3a3a3a;
-  --accent: #98b3db; --accent-soft: #9dc1ee;
-  --obs: #f3701e; --fig: #cf9db8; --lemma: #9dbc8c; --ex: #b6a996;
-  --hot: #ff7b6e; --blue: #8fb3ff;
-  --c1: #ff7b6e; --c2: #6fd0d6; --c3: #8fb3ff; --c4: #e3a55c; --c5: #c9a0d3;
-  --tikz-filter: invert(0.89) hue-rotate(180deg);
+  --bg: var(--dark-bg, #1c1c1c); --surface: var(--dark-surface, #252525); --rule: var(--dark-rule, #3a3a3a);
+  --ink: var(--dark-ink, #e8d8c9); --ink-soft: var(--dark-ink-soft, #ada399);
+  --accent: var(--dark-accent, #98b3db); --accent-soft: var(--dark-accent-soft, #9dc1ee);
+  --obs: var(--dark-obs, #f3701e); --fig: var(--dark-fig, #cf9db8);
+  --lemma: var(--dark-lemma, #9dbc8c); --ex: var(--dark-ex, #b6a996);
+  --hot: var(--dark-hot, #ff7b6e); --blue: var(--dark-blue, #8fb3ff);
+  --c1: var(--dark-c1, #ff7b6e); --c2: var(--dark-c2, #6fd0d6); --c3: var(--dark-c3, #8fb3ff);
+  --c4: var(--dark-c4, #e3a55c); --c5: var(--dark-c5, #c9a0d3);
+  --tikz-filter: var(--dark-tikz-filter, invert(0.89) hue-rotate(180deg));
   color-scheme: dark;
 }
 

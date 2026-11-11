@@ -121,6 +121,22 @@ test('GitHub repository from the config or the git remote', async () => {
   assert.equal(githubRepo(dir, { repository: false }), null);
 });
 
+test('dark palette from theme.dark, figures follow its background', async () => {
+  const { themeCss } = await import('../src/site.js');
+  const colors = { Accent: '#0b3a3e', ObsDark: '#ff8800' };
+  // without theme.dark only the preamble colors are written: the stylesheet has the dark palette
+  const plain = themeCss({ colors, theme: {} });
+  assert.match(plain, /--base-accent:#0b3a3e;/);
+  assert.doesNotMatch(plain, /--dark-/);
+  const css = themeCss({ colors, theme: { dark: { bg: '#202020', accent: '#8ab4f8', obs: 'ObsDark', typo: 'red' } } });
+  assert.match(css, /--dark-bg:#202020;/);
+  assert.match(css, /--dark-accent:#8ab4f8;/);
+  assert.match(css, /--dark-obs:#ff8800;/); // a preamble color name
+  assert.doesNotMatch(css, /typo|--base-dark/);
+  assert.match(css, /--dark-tikz-filter:invert\(0\.875\) hue-rotate\(180deg\);/); // 1 - 0x20/255
+  assert.match(themeCss({ colors, theme: { dark: { bg: '#1c1c1c' } } }), /invert\(0\.89\)/);
+});
+
 test('bitmaps referenced by TikZ SVGs are embedded', async () => {
   const { embedImages } = await import('../src/tikz.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'texweb-'));

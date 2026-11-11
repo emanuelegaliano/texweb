@@ -85,6 +85,16 @@ Dark mode does not use the preamble colors: it has a palette of its own, on a ch
 
 TikZ figures and images are inverted, and their white background becomes the page grey.
 
+To change the dark palette, list the colors to replace in `theme.dark`; the others keep the values above:
+
+```js
+theme: {
+  dark: { bg: '#202124', accent: '#8ab4f8', obs: 'ObsDark' },
+},
+```
+
+A value is a CSS color or the name of a `\definecolor` of the preamble. The colors are `bg`, `surface`, `ink`, `ink-soft`, `rule` (page, boxes and widgets, text, secondary text, borders), `accent`, `accent-soft` (links), `obs`, `fig`, `lemma`, `ex`, and the widget colors `hot`, `blue`, `c1` … `c5`. When `bg` is a hex color, figures follow it: their white background becomes the new background.
+
 ## Math
 
 Formulas are rendered by KaTeX. Macros defined in the preamble with `\newcommand` and `\DeclareMathOperator` are passed to KaTeX automatically. Macros defined with `\def` or `\NewDocumentCommand` are not: add them to `katexMacros`.
