@@ -147,7 +147,8 @@ p, li { hyphens: auto; }
 ul, ol { padding-left: 1.4rem; }
 li { margin: 0.25rem 0; }
 li.tw-custom { list-style: none; position: relative; }
-li.tw-custom::before { content: attr(data-label); position: absolute; left: -1.4rem; }
+/* \item[label]: the label ends 0.4em before the text, and a label wider than the indent grows to the left instead of covering the text */
+li.tw-custom::before { content: attr(data-label); position: absolute; right: 100%; margin-right: 0.4em; white-space: nowrap; }
 .tw-dl dt { font-weight: 700; }
 .tw-dl dd { margin: 0 0 0.6rem 1.4rem; }
 .tw-sf { font-family: var(--font-sans); }
