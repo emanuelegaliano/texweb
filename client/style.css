@@ -141,6 +141,9 @@ h4 { font-size: 1.1rem; margin: 1.8rem 0 0.5rem; }
 .tw-runin { font-weight: 700; }
 .tw-cover h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); }
 .tw-author { font-family: var(--font-sans); color: var(--ink-soft); }
+/* logo in texweb.config.js: on a white card, so logos with a white background also fit the dark theme */
+.tw-cover-logos { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.2rem; }
+.tw-cover-logos img { height: 3rem; width: auto; padding: 0.45rem 0.8rem; background: #fff; border: 1px solid var(--rule); border-radius: 0.6rem; }
 .tw-index { font-family: var(--font-sans); font-size: 1.05rem; padding: 0; list-style: none; }
 .tw-index li { border-bottom: 1px solid var(--rule); }
 .tw-index a { display: flex; align-items: baseline; padding: 0.7rem 0.2rem; text-decoration: none; color: var(--ink); }

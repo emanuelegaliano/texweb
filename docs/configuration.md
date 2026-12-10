@@ -10,6 +10,7 @@ export default {
   lang: 'it',                    // otherwise detected from babel or polyglossia
   repository: 'me/my-notes',     // GitHub repository for "Report an error"; otherwise from the git remote, false to hide it
   pdf: 'build/notes.pdf',        // PDF linked from the top bar; otherwise the main file's PDF (DeepLearning.pdf), false to hide it
+  logo: 'images/group.png',      // image(s) on the home page, under the title: a file or a list
   widgets: 'widgets',            // folder of the widgets
   outDir: 'dist',                // output of texweb build
   cacheDir: '.texweb',           // cache and working site

@@ -161,9 +161,20 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
     if (!fs.existsSync(dest) || fs.statSync(dest).mtimeMs < fs.statSync(cfg.pdfFile).mtimeMs) fs.copyFileSync(cfg.pdfFile, dest);
   }
 
+  // logo in texweb.config.js: images shown on the home page, under the title (a file or a list)
+  const logos = [];
+  for (const rel of [cfg.logo ?? []].flat()) {
+    const src = path.resolve(root, rel);
+    if (!fs.existsSync(src)) { diag.warn(path.join(root, 'texweb.config.js'), 0, `logo: file not found: ${rel}`); continue; }
+    const name = `logos/${path.basename(src)}`;
+    fs.mkdirSync(path.join(cfg.siteDir, 'logos'), { recursive: true });
+    fs.copyFileSync(src, path.join(cfg.siteDir, name));
+    logos.push(name);
+  }
+
   // pages
   const site = {
-    pdf,
+    pdf, logos,
     title: preamble.meta.title ?? cfg.title ?? r.pages[0].title,
     author: preamble.meta.author ?? cfg.author,
     colors: preamble.colors, theme: cfg.theme ?? {}, lang, t,
@@ -316,7 +327,7 @@ function pageHtml(page, { site, pages, diag }) {
       if (p.part && p.part !== part) { part = p.part; head = partHeading(part, t, 'tw-index-part'); }
       return `${head}<li${p.part ? ' class="in-part"' : ''}><a href="${p.slug}.html">${p.number ? `<span class="tw-nav-num">${p.number}</span>` : ''}<span class="tw-nav-title">${plain(p.title)}</span></a></li>`;
     }).join('');
-    main = `<header class="tw-chapter-head tw-cover"><h1>${esc(site.title)}</h1>${site.author ? `<p class="tw-author">${esc(site.author)}</p>` : ''}</header>${main}<ol class="tw-index">${list}</ol>`;
+    main = `<header class="tw-chapter-head tw-cover"><h1>${esc(site.title)}</h1>${site.author ? `<p class="tw-author">${esc(site.author)}</p>` : ''}${site.logos?.length ? `<div class="tw-cover-logos">${site.logos.map((l) => `<img src="${escAttr(encodeURI(l))}" alt="">`).join('')}</div>` : ''}</header>${main}<ol class="tw-index">${list}</ol>`;
   }
   const notes = page.footnotes.length
     ? `<section class="tw-footnotes"><ol>${page.footnotes.map((f, i) => `<li id="fn-${i + 1}">${f} <a href="#fnref-${i + 1}" aria-label="${esc(t.backToText)}">↩</a></li>`).join('')}</ol></section>`
