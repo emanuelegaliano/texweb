@@ -174,7 +174,7 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
 
   // pages
   const site = {
-    pdf, logos,
+    pdf, logos, credits: cfg.credits ?? [],
     title: preamble.meta.title ?? cfg.title ?? r.pages[0].title,
     author: preamble.meta.author ?? cfg.author,
     colors: preamble.colors, theme: cfg.theme ?? {}, lang, t,
@@ -295,6 +295,17 @@ function diagnosticsPanel(diag, t) {
   return `<details class="tw-diag"${n ? ' open' : ''}><summary>${t.diagnostics(n, diag.items.length - n)}</summary><ul>${rows}</ul></details>`;
 }
 
+// credits in texweb.config.js: lines under the author on the home page, e.g. supervisors
+// [{ role: 'Supervisor', name: 'Prof. A. B.', url: 'https://...' }]
+function credits(list) {
+  if (!list?.length) return '';
+  const line = ({ role, name, url }) => {
+    const who = url ? `<a href="${escAttr(url)}">${esc(name)}</a>` : esc(name);
+    return `<li>${role ? `<span class="tw-credit-role">${esc(role)}</span> ` : ''}${who}</li>`;
+  };
+  return `<ul class="tw-credits">${list.map(line).join('')}</ul>`;
+}
+
 // the PDF of the notes, in a new tab
 function pdfButton(site) {
   if (!site.pdf) return '';
@@ -327,7 +338,7 @@ function pageHtml(page, { site, pages, diag }) {
       if (p.part && p.part !== part) { part = p.part; head = partHeading(part, t, 'tw-index-part'); }
       return `${head}<li${p.part ? ' class="in-part"' : ''}><a href="${p.slug}.html">${p.number ? `<span class="tw-nav-num">${p.number}</span>` : ''}<span class="tw-nav-title">${plain(p.title)}</span></a></li>`;
     }).join('');
-    main = `<header class="tw-chapter-head tw-cover"><h1>${esc(site.title)}</h1>${site.author ? `<p class="tw-author">${esc(site.author)}</p>` : ''}${site.logos?.length ? `<div class="tw-cover-logos">${site.logos.map((l) => `<img src="${escAttr(encodeURI(l))}" alt="">`).join('')}</div>` : ''}</header>${main}<ol class="tw-index">${list}</ol>`;
+    main = `<header class="tw-chapter-head tw-cover"><h1>${esc(site.title)}</h1>${site.author ? `<p class="tw-author">${esc(site.author)}</p>` : ''}${credits(site.credits)}${site.logos?.length ? `<div class="tw-cover-logos">${site.logos.map((l) => `<img src="${escAttr(encodeURI(l))}" alt="">`).join('')}</div>` : ''}</header>${main}<ol class="tw-index">${list}</ol>`;
   }
   const notes = page.footnotes.length
     ? `<section class="tw-footnotes"><ol>${page.footnotes.map((f, i) => `<li id="fn-${i + 1}">${f} <a href="#fnref-${i + 1}" aria-label="${esc(t.backToText)}">↩</a></li>`).join('')}</ol></section>`

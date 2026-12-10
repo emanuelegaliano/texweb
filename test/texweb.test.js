@@ -304,16 +304,17 @@ test('the PDF next to the main file is copied into the site and linked from the 
   assert.doesNotMatch((await site({ pdf: false })).html, /tw-pdf/);
 });
 
-test('logos from the configuration on the home page', async () => {
+test('logos and credits from the configuration on the home page', async () => {
   const { loadConfig, generate } = await import('../src/site.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'texweb-'));
   fs.writeFileSync(path.join(dir, 'notes.tex'), '\\documentclass{book}\n\\title{T}\n\\begin{document}\n\\chapter{A}\nText.\n\\end{document}\n');
   fs.mkdirSync(path.join(dir, 'images'));
   fs.writeFileSync(path.join(dir, 'images', 'group logo.png'), 'png');
-  fs.writeFileSync(path.join(dir, 'texweb.config.js'), "export default { repository: false, logo: ['images/group logo.png', 'images/missing.png'] };\n");
+  fs.writeFileSync(path.join(dir, 'texweb.config.js'), "export default { repository: false, logo: ['images/group logo.png', 'images/missing.png'], credits: [{ role: 'Supervisor', name: 'Prof. A & B', url: 'https://a.example' }, { name: 'C' }] };\n");
   const cfg = await loadConfig(dir);
   const { diag } = await generate(dir, cfg, null);
   const html = fs.readFileSync(path.join(cfg.siteDir, 'index.html'), 'utf8');
+  assert.match(html, /<ul class="tw-credits"><li><span class="tw-credit-role">Supervisor<\/span> <a href="https:\/\/a.example">Prof. A &amp; B<\/a><\/li><li>C<\/li><\/ul>/);
   assert.match(html, /<div class="tw-cover-logos"><img src="logos\/group%20logo.png" alt=""><\/div><\/header>/);
   assert.ok(fs.existsSync(path.join(cfg.siteDir, 'logos', 'group logo.png')));
   assert.match(diag.items[0].message, /logo: file not found: images\/missing.png/);
