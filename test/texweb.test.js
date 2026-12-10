@@ -238,3 +238,47 @@ test('drop caps, boxes, PDF-only commands and \\qedhere', () => {
   assert.match([...r.tikz.values()][0].code, /\\providecommand\{\\cube\}\{x\}[\s\S]*\\end\{tikzpicture\}/);
   assert.match(html, /class="tw-math"/);
 });
+
+test('a part with an introduction gets a page of its own, an empty part does not', () => {
+  const { r, diag } = render(String.raw`
+\part{First}\label{part:a}
+The introduction of the part, see Part~\ref{part:a} and Part~\ref{part:b}.
+\chapter{One}
+Text.
+\part{Second}\label{part:b}
+\chapter{Two}
+Text.`, { lang: 'it' });
+  assert.deepEqual(diag.items, []);
+  const pages = r.pages.filter((p) => p.kind !== 'index');
+  assert.deepEqual(pages.map((p) => [p.kind, p.slug]), [['part', 'first'], ['chapter', 'one'], ['chapter', 'two']]);
+  const html = pages[0].chunks.join('\n');
+  assert.match(html, /<p class="tw-chapter-num">Parte I<\/p><h1>First<\/h1>/);
+  // the label of the part without a page points to the index
+  assert.match(html, /The introduction of the part, see Part&nbsp;<a class="tw-ref" href="first.html">I<\/a> and Part&nbsp;<a class="tw-ref" href="index.html">II<\/a>/);
+  assert.equal(pages[1].part.num, 'I');
+  assert.equal(pages[2].part.num, 'II');
+  // the chapter before a part no longer collects its introduction
+  assert.doesNotMatch(pages[1].chunks.join(''), /introduction/);
+});
+
+test('files listed in exclude stay out of the website', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'texweb-'));
+  fs.mkdirSync(path.join(dir, 'parts'));
+  fs.writeFileSync(path.join(dir, 'parts', 'thanks.tex'), '\\chapter{Thanks}\nTo everyone.');
+  fs.writeFileSync(path.join(dir, 'parts', 'one.tex'), '\\chapter{One}\nText.');
+  const src = '\\documentclass{book}\n\\begin{document}\n\\input{parts/one}\n\\input{parts/thanks}\n\\end{document}\n';
+  fs.writeFileSync(path.join(dir, 'main.tex'), src);
+  const diag = new Diagnostics(dir);
+  const r = new Renderer({ root: dir, preamble: readPreamble(src), diag, bib: parseBib(''), widgets: new Map(), config: { lang: 'en', exclude: ['parts/thanks'] } });
+  r.renderDocument(path.join(dir, 'main.tex'));
+  assert.deepEqual(r.pages.filter((p) => p.kind !== 'index').map((p) => p.slug), ['one']);
+});
+
+test('in dark mode the dark colors of the preamble get the opposite lightness', async () => {
+  const { darkVariant, themeCss } = await import('../src/site.js');
+  assert.equal(darkVariant('#8f1d2c'), '#e2707f'); // a deep red becomes a light red
+  assert.equal(darkVariant('#000000'), '#e0e0e0'); // black becomes a light grey, not white
+  assert.equal(darkVariant('#e2c391'), '#e2c391'); // light colors stay
+  const css = themeCss({ colors: { Accent: '#8f1d2c' }, theme: {} });
+  assert.match(css, /:root\[data-theme="dark"\]\{--tex-Accent:#e2707f;\}/);
+});

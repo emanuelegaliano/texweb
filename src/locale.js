@@ -9,7 +9,7 @@ export const LOCALES = {
     floats: { figure: 'Figure', table: 'Table', algorithm: 'Algorithm' },
     refNames: {
       figure: 'figure', table: 'table', algorithm: 'algorithm', equation: 'equation',
-      chapter: 'chapter', section: 'section', subsection: 'section', subsubsection: 'section',
+      part: 'part', chapter: 'chapter', section: 'section', subsection: 'section', subsubsection: 'section',
     },
     boxes: {
       definition: 'Definition', theorem: 'Theorem', lemma: 'Lemma', corollary: 'Corollary',
@@ -37,7 +37,7 @@ export const LOCALES = {
     floats: { figure: 'Figura', table: 'Tabella', algorithm: 'Algoritmo' },
     refNames: {
       figure: 'figura', table: 'tabella', algorithm: 'algoritmo', equation: 'equazione',
-      chapter: 'capitolo', section: 'sezione', subsection: 'sezione', subsubsection: 'sezione',
+      part: 'parte', chapter: 'capitolo', section: 'sezione', subsection: 'sezione', subsubsection: 'sezione',
     },
     boxes: {
       definition: 'Definizione', theorem: 'Teorema', lemma: 'Lemma', corollary: 'Corollario',

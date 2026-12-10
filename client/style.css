@@ -111,6 +111,10 @@ a { color: var(--accent-soft); text-decoration-thickness: 1px; text-underline-of
 }
 .tw-nav-part .tw-part-title { display: block; font-family: var(--font-serif); font-size: 1.02rem; font-weight: 700; line-height: 1.25; color: var(--accent); margin-top: 0.15rem; }
 .tw-nav-ch.in-part { margin-left: 0.6rem; border-left: 1px solid var(--rule); }
+/* a part with an introduction: its heading links to the page of the part */
+.tw-nav .tw-nav-part > a, .tw-index .tw-index-part > a { display: block; padding: 0; border: 0; }
+.tw-nav-part > a:hover .tw-part-title, .tw-index-part > a:hover .tw-part-title { text-decoration: underline; }
+.tw-nav-part.current .tw-part-title { text-decoration: underline; text-decoration-thickness: 2px; }
 .tw-nav a { display: flex; align-items: baseline; }
 .tw-nav-title { flex: 1; min-width: 0; }
 .tw-nav-ch.current > a { color: var(--accent); font-weight: 600; border-left-color: var(--accent); }

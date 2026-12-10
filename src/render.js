@@ -92,6 +92,9 @@ export class Renderer {
     this.bibPage = null;
     this.ids = 0;
 
+    const texPath = (f) => { const b = path.resolve(root, f); return b.endsWith('.tex') ? b : `${b}.tex`; };
+    this.excluded = new Set((config.exclude ?? []).map(texPath));
+
     // preamble macros with arguments must be declared to the parser
     this.extra = { macros: {}, envs: {} };
     for (const [name, m] of Object.entries(preamble.macros)) {
@@ -112,6 +115,10 @@ export class Renderer {
     this.renderInto(doc.content, ctx, flow);
     flow.finish();
     if (this.cites.length && !this.bibPage) this.bibliography(null, ctx, flow);
+    // parts with no introduction: only the heading, which the index and the sidebar already show
+    const empty = new Set(this.pages.filter((p) => p.kind === 'part' && p.chunks.length < 2).map((p) => p.slug));
+    this.pages = this.pages.filter((p) => !empty.has(p.slug));
+    for (const t of this.labels.values()) if (empty.has(t.page)) Object.assign(t, { page: 'index', id: 'top' });
     this.finalize();
   }
 
@@ -263,10 +270,7 @@ export class Renderer {
     const wrap = (open, close) => function (n, ctx, flow, a) { flow.inline(open + this.inlineArg(a[0], ctx) + close); };
     const heading = (level) => function (n, ctx, flow, a) { this.heading(level, n, ctx, flow, a); };
     this._handlers = {
-      part: function (n, ctx, flow, a) {
-        if (!isStar(n)) this.counters.part = (this.counters.part ?? 0) + 1;
-        this.part = { title: stripTags(this.inlineArg(a[2], ctx)), num: isStar(n) ? null : roman(this.counters.part) };
-      },
+      part: function (n, ctx, flow, a) { this.partPage(n, ctx, flow, a); },
       chapter: function (n, ctx, flow, a) { this.chapter(n, ctx, flow, a); },
       // \backmatter closes the current part: bibliography and appendices do not belong to it
       backmatter: function () { this.part = null; },
@@ -372,6 +376,25 @@ export class Renderer {
     this.page.chunks.push(`<header class="tw-chapter-head">${kicker}<h1>${title}</h1></header>`);
   }
 
+  // a \part opens a page of its own: the text between \part and the first \chapter (the
+  // introduction of the part) goes there; a part without text gets no page (see renderDocument)
+  partPage(n, ctx, flow, a) {
+    if (!(flow instanceof PageFlow)) {
+      this.diag.error(ctx.file, lineOf(n), '\\part inside an environment');
+      return;
+    }
+    flow.parbreak();
+    if (!isStar(n)) this.counters.part = (this.counters.part ?? 0) + 1;
+    const title = this.inlineArg(a[2], ctx);
+    const num = isStar(n) ? null : roman(this.counters.part);
+    this.part = { title: stripTags(title), num };
+    this.page = this.newPage({ slug: slugify(stripTags(title)), title, kind: 'part' });
+    this.page.source = path.relative(this.root, ctx.file);
+    this.setTarget(num ?? stripTags(title), 'top', 'part');
+    const kicker = num ? `<p class="tw-chapter-num">${this.t.part} ${num}</p>` : '';
+    this.page.chunks.push(`<header class="tw-chapter-head tw-part-head">${kicker}<h1>${title}</h1></header>`);
+  }
+
   heading(level, n, ctx, flow, a) {
     flow.parbreak();
     const title = this.inlineArg(a[2], ctx);
@@ -396,6 +419,8 @@ export class Renderer {
   input(name, n, ctx, flow) {
     const base = path.resolve(this.root, name.trim());
     const file = fs.existsSync(base) ? base : `${base}.tex`;
+    // exclude in texweb.config.js: files that stay in the PDF only
+    if (this.excluded.has(file)) return;
     if (!fs.existsSync(file)) {
       this.diag.error(ctx.file, lineOf(n), `file not found: ${name}`);
       return;

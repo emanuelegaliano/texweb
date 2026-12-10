@@ -215,17 +215,44 @@ export function themeCss(site) {
     const mean = [0, 2, 4].reduce((s, i) => s + parseInt(hex.slice(i, i + 2), 16), 0) / 3 / 255;
     vars.push(`--dark-tikz-filter:invert(${+(1 - mean).toFixed(3)}) hue-rotate(180deg);`);
   }
-  return `:root{${vars.join('')}}`;
+  // the preamble's colors are made for white paper: in dark mode the dark ones (black text,
+  // deep reds and blues) get the opposite lightness, with the same hue, so they stay readable
+  const darkVars = Object.entries(site.colors).map(([k, v]) => `--tex-${k}:${darkVariant(v)};`).join('');
+  const darkCss = darkVars ? `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${darkVars}}}:root[data-theme="dark"]{${darkVars}}` : '';
+  return `:root{${vars.join('')}}${darkCss}`;
+}
+
+// #rrggbb with lightness L -> the same color with lightness max(L, min(1 - L, 0.88))
+export function darkVariant(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (l >= 0.5) return hex;
+  const d = max - min;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  // back to RGB with the new lightness
+  // at most 0.88, so that black becomes a light grey like the text, not pure white
+  const L = Math.min(1 - l, 0.88), c = (1 - Math.abs(2 * L - 1)) * sat, x = c * (1 - Math.abs((h % 2 + 2) % 2 - 1)), o = L - c / 2;
+  const hh = ((h % 6) + 6) % 6;
+  const [rr, gg, bb] = hh < 1 ? [c, x, 0] : hh < 2 ? [x, c, 0] : hh < 3 ? [0, c, x] : hh < 4 ? [0, x, c] : hh < 5 ? [x, 0, c] : [c, 0, x];
+  return `#${[rr, gg, bb].map((v) => Math.round((v + o) * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 
 // the heading of a \part: "Parte I" above the title
-const partHeading = (part, t, cls) =>
-  `<li class="${cls}">${part.num ? `<span class="tw-part-num">${esc(t.part)} ${part.num}</span>` : ''}<span class="tw-part-title">${esc(part.title)}</span></li>`;
+// href: the page of the part, when it has an introduction
+const partHeading = (part, t, cls, href = null, current = false) => {
+  const inner = `${part.num ? `<span class="tw-part-num">${esc(t.part)} ${part.num}</span>` : ''}<span class="tw-part-title">${esc(part.title)}</span>`;
+  return `<li class="${cls}${current ? ' current' : ''}">${href ? `<a href="${href}">${inner}</a>` : inner}</li>`;
+};
 
 function nav(page, pages, t) {
   let html = '';
   let part = null;
   for (const p of pages) {
+    if (p.kind === 'part') { part = p.part; html += partHeading(part, t, 'tw-nav-part', `${p.slug}.html`, p.slug === page.slug); continue; }
     if (p.part && p.part !== part) { part = p.part; html += partHeading(part, t, 'tw-nav-part'); }
     const cur = p.slug === page.slug;
     html += `<li class="tw-nav-ch${cur ? ' current' : ''}${p.part ? ' in-part' : ''}"><a href="${p.slug}.html">${p.number ? `<span class="tw-nav-num">${p.number}</span>` : ''}<span class="tw-nav-title">${p.title.replace(/<[^>]*>/g, '')}</span></a>`;
@@ -265,6 +292,7 @@ function pageHtml(page, { site, pages, diag }) {
   if (page.kind === 'index') {
     let part = null;
     const list = pages.map((p) => {
+      if (p.kind === 'part') { part = p.part; return partHeading(part, t, 'tw-index-part', `${p.slug}.html`); }
       let head = '';
       if (p.part && p.part !== part) { part = p.part; head = partHeading(part, t, 'tw-index-part'); }
       return `${head}<li${p.part ? ' class="in-part"' : ''}><a href="${p.slug}.html">${p.number ? `<span class="tw-nav-num">${p.number}</span>` : ''}<span class="tw-nav-title">${plain(p.title)}</span></a></li>`;

@@ -17,6 +17,7 @@ export default {
   highlight: false,              // syntax highlighting of code listings, see below
   boxes: { /* see below */ },
   theme: { /* see below */ },
+  exclude: ['parts/acknowledgements'], // \input files left out of the website (they stay in the PDF)
   katexMacros: { '\\E': '\\mathbb{E}' },
 };
 ```
