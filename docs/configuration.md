@@ -9,6 +9,7 @@ export default {
   author: 'Emanuele Galiano',    // otherwise \author from the preamble
   lang: 'it',                    // otherwise detected from babel or polyglossia
   repository: 'me/my-notes',     // GitHub repository for "Report an error"; otherwise from the git remote, false to hide it
+  pdf: 'build/notes.pdf',        // PDF linked from the top bar; otherwise the main file's PDF (DeepLearning.pdf), false to hide it
   widgets: 'widgets',            // folder of the widgets
   outDir: 'dist',                // output of texweb build
   cacheDir: '.texweb',           // cache and working site
@@ -25,6 +26,10 @@ export default {
 ## Language
 
 The interface of the site (chapter and figure labels, box titles, the player's buttons) follows the language of the notes: texweb reads the main language of `babel` (the last option, as babel does) or `polyglossia`'s `\setdefaultlanguage`. English and Italian are available; any other language falls back to English. Force it with `lang`.
+
+## PDF
+
+When the compiled PDF of the notes exists, the top bar has a **PDF** button that opens it in a new tab. By default it is the main file's PDF, next to it (`DeepLearning.tex` → `DeepLearning.pdf`); choose another file with `pdf`, or hide the button with `pdf: false`. The PDF is copied into the site, so compile it before `texweb build` (in a GitHub Action: `make` before `make web`). In `texweb dev` the copy is updated when the PDF changes.
 
 ## Report an error
 

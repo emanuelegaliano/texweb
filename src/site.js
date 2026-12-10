@@ -4,7 +4,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Diagnostics } from './diagnostics.js';
 import { readPreamble, katexMacros } from './preamble.js';
 import { loadBib } from './bib.js';
-import { Renderer, esc } from './render.js';
+import { Renderer, esc, escAttr } from './render.js';
 import { compileTikz, pdfToPng, embedImages } from './tikz.js';
 import { detectLang, getLocale } from './locale.js';
 
@@ -21,6 +21,9 @@ export async function loadConfig(root, overrides = {}) {
       .find((f) => /\\documentclass/.test(fs.readFileSync(path.join(root, f), 'utf8')));
     cfg.main = cand ?? 'main.tex';
   }
+  // the compiled PDF of the notes, linked from the top bar: by default the main file's PDF
+  // (main.tex -> main.pdf) next to it; pdf: 'path.pdf' to choose another one, false for no link
+  cfg.pdfFile = cfg.pdf === false ? null : path.resolve(root, cfg.pdf ?? cfg.main.replace(/\.tex$/, '.pdf'));
   cfg.cacheDir = path.resolve(root, cfg.cacheDir);
   cfg.siteDir = path.join(cfg.cacheDir, 'site');
   cfg.outDir = path.resolve(root, cfg.outDir);
@@ -150,8 +153,17 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
   const fixTikz = (h) => h.replace(/\u0001T([0-9a-f]+)\u0001/g, (_, hash) => tikzHtml.get(hash) ?? '');
   for (const p of r.pages) p.chunks = p.chunks.map(fixTikz);
 
+  // the PDF, if it exists, is copied into the site and linked from the top bar
+  let pdf = null;
+  if (cfg.pdfFile && fs.existsSync(cfg.pdfFile)) {
+    pdf = path.basename(cfg.pdfFile);
+    const dest = path.join(cfg.siteDir, pdf);
+    if (!fs.existsSync(dest) || fs.statSync(dest).mtimeMs < fs.statSync(cfg.pdfFile).mtimeMs) fs.copyFileSync(cfg.pdfFile, dest);
+  }
+
   // pages
   const site = {
+    pdf,
     title: preamble.meta.title ?? cfg.title ?? r.pages[0].title,
     author: preamble.meta.author ?? cfg.author,
     colors: preamble.colors, theme: cfg.theme ?? {}, lang, t,
@@ -171,7 +183,7 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
   for (const f of fs.readdirSync(cfg.siteDir)) if (f.endsWith('.html') && !written.has(f)) fs.rmSync(path.join(cfg.siteDir, f));
 
   writeEntry(cfg, widgets);
-  return { diag, pages: visible, ms: Date.now() - t0, widgets };
+  return { diag, pages: visible, ms: Date.now() - t0, widgets, pdf };
 }
 
 function writeEntry(cfg, widgets) {
@@ -272,6 +284,13 @@ function diagnosticsPanel(diag, t) {
   return `<details class="tw-diag"${n ? ' open' : ''}><summary>${t.diagnostics(n, diag.items.length - n)}</summary><ul>${rows}</ul></details>`;
 }
 
+// the PDF of the notes, in a new tab
+function pdfButton(site) {
+  if (!site.pdf) return '';
+  const icon = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/></svg>';
+  return `<a class="tw-pdf" href="${escAttr(encodeURI(site.pdf))}" target="_blank" rel="noopener" title="${esc(site.t.openPdf)}">${icon}<span>PDF</span></a>`;
+}
+
 // opens a new GitHub issue; the runtime fills in page, section, source file and selected text
 function reportButton(page, site) {
   if (!site.repo) return '';
@@ -314,7 +333,7 @@ function pageHtml(page, { site, pages, diag }) {
 <script>try{var m=localStorage.getItem('texweb-theme-mode');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}</script>
 </head>
 <body>
-<header class="tw-topbar"><a class="tw-brand" href="index.html">${esc(site.title)}</a><div class="tw-actions">${reportButton(page, site)}<button class="tw-theme" type="button" aria-label="${esc(t.toggleTheme)}" title="${esc(t.toggleTheme)}">◐</button></div></header>
+<header class="tw-topbar"><a class="tw-brand" href="index.html">${esc(site.title)}</a><div class="tw-actions">${pdfButton(site)}${reportButton(page, site)}<button class="tw-theme" type="button" aria-label="${esc(t.toggleTheme)}" title="${esc(t.toggleTheme)}">◐</button></div></header>
 <div class="tw-layout">
 <nav class="tw-nav" aria-label="${esc(t.contents)}">${nav(page, pages, t)}</nav>
 <main class="tw-main">

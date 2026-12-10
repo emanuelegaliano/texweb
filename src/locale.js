@@ -25,6 +25,7 @@ export const LOCALES = {
     tikzFailed: 'TikZ figure not compiled',
     diagnostics: (errors, warnings) => `${errors} errors, ${warnings} warnings`,
     reportError: 'Report an error',
+    openPdf: 'Open the PDF',
     issue: {
       title: 'Error in', page: 'Page', section: 'Section', source: 'Source', selection: 'Selected text',
       describe: 'Describe the error here:',
@@ -53,6 +54,7 @@ export const LOCALES = {
     tikzFailed: 'figura TikZ non compilata',
     diagnostics: (errors, warnings) => `${errors} errori, ${warnings} avvisi`,
     reportError: 'Segnala un errore',
+    openPdf: 'Apri il PDF',
     issue: {
       title: 'Errore in', page: 'Pagina', section: 'Sezione', source: 'Sorgente', selection: 'Testo selezionato',
       describe: "Descrivi qui l'errore:",

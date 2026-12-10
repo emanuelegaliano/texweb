@@ -72,7 +72,7 @@ export async function dev(root, { port = 5180, overrides = {} } = {}) {
   // regenerate when a .tex, a .bib, the configuration or a widget changes
   let timer = null;
   const watched = (f) => !f.startsWith(cfg.cacheDir) && !f.includes(`${path.sep}node_modules${path.sep}`)
-    && (/\.(tex|bib|sty)$/.test(f) || f.endsWith('texweb.config.js') || f.startsWith(cfg.widgetsDir));
+    && (/\.(tex|bib|sty)$/.test(f) || f.endsWith('texweb.config.js') || f.startsWith(cfg.widgetsDir) || f === cfg.pdfFile);
   server.watcher.add(root);
   server.watcher.on('all', async (_event, file) => {
     if (!watched(file)) return;
@@ -103,6 +103,8 @@ export async function build(root, { force = false, overrides = {} } = {}) {
   }
   const input = Object.fromEntries(fs.readdirSync(cfg.siteDir).filter((f) => f.endsWith('.html')).map((f) => [f.replace(/\.html$/, ''), path.join(cfg.siteDir, f)]));
   await viteBuild(viteConfig(root, cfg, { build: { outDir: cfg.outDir, emptyOutDir: true, rollupOptions: { input } } }));
+  // Vite copies only what the pages import: the PDF is only linked
+  if (result.pdf) fs.copyFileSync(path.join(cfg.siteDir, result.pdf), path.join(cfg.outDir, result.pdf));
   console.log(`  site ready in ${path.relative(process.cwd(), cfg.outDir) || cfg.outDir}`);
 }
 

@@ -282,3 +282,24 @@ test('in dark mode the dark colors of the preamble get the opposite lightness', 
   const css = themeCss({ colors: { Accent: '#8f1d2c' }, theme: {} });
   assert.match(css, /:root\[data-theme="dark"\]\{--tex-Accent:#e2707f;\}/);
 });
+
+test('the PDF next to the main file is copied into the site and linked from the top bar', async () => {
+  const { loadConfig, generate } = await import('../src/site.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'texweb-'));
+  fs.writeFileSync(path.join(dir, 'notes.tex'), '\\documentclass{book}\n\\begin{document}\n\\chapter{A}\nText.\n\\end{document}\n');
+  fs.writeFileSync(path.join(dir, 'texweb.config.js'), 'export default { repository: false };\n');
+  const site = async (overrides) => {
+    const cfg = await loadConfig(dir, overrides);
+    const res = await generate(dir, cfg, null);
+    return { res, html: fs.readFileSync(path.join(cfg.siteDir, 'a.html'), 'utf8'), cfg };
+  };
+  // no PDF: no button
+  assert.doesNotMatch((await site()).html, /tw-pdf/);
+  fs.writeFileSync(path.join(dir, 'notes.pdf'), '%PDF-1.4');
+  const { res, html, cfg } = await site();
+  assert.equal(res.pdf, 'notes.pdf');
+  assert.match(html, /<a class="tw-pdf" href="notes.pdf" target="_blank" rel="noopener" title="Open the PDF">/);
+  assert.equal(fs.readFileSync(path.join(cfg.siteDir, 'notes.pdf'), 'utf8'), '%PDF-1.4');
+  // pdf: false hides it
+  assert.doesNotMatch((await site({ pdf: false })).html, /tw-pdf/);
+});
