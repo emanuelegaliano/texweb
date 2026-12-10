@@ -33,10 +33,12 @@ function texError(log) {
   return log.slice(i + 1).split('\n').slice(0, 3).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-export function tikzDocument(preamble, code) {
+// pdf: the document for the PDF route (no dvisvgm class option)
+export function tikzDocument(preamble, code, { pdf = false } = {}) {
   const body = preamble.raw.replace(/\\documentclass(\[[^\]]*\])?\{[^}]*\}/, '');
   // the global dvisvgm option makes graphicx, xcolor and TikZ use the right driver
-  const cls = preamble.classLine.replace(/\\documentclass(\[([^\]]*)\])?/, (_, __, o) => `\\documentclass[dvisvgm${o ? `,${o}` : ''}]`);
+  const cls = pdf ? preamble.classLine
+    : preamble.classLine.replace(/\\documentclass(\[([^\]]*)\])?/, (_, __, o) => `\\documentclass[dvisvgm${o ? `,${o}` : ''}]`);
   return [
     cls,
     body,
@@ -65,11 +67,31 @@ async function compileOne({ hash, code }, { preamble, root, cacheDir, engine }) 
     if (tex.code !== 0) return { ok: false, error: texError(tex.out) };
     const dvi = path.join(work, xe ? 'fig.xdv' : 'fig.dvi');
     const svg = await run('dvisvgm', ['--no-fonts', '--exact-bbox', '--embed-bitmaps', '-o', out, dvi], { cwd: root });
-    if (svg.code !== 0 || !fs.existsSync(out)) return { ok: false, error: `dvisvgm: ${svg.out.split('\n').filter(Boolean).pop()}` };
-    return { ok: true, file: out };
+    const failed = svg.code !== 0 || !fs.existsSync(out) || /XML error/.test(svg.out);
+    if (!failed) return { ok: true, file: out };
+    fs.rmSync(out, { force: true });
+    const error = `dvisvgm: ${svg.out.split('\n').filter((l) => /error/i.test(l)).pop()?.trim() ?? svg.out.split('\n').filter(Boolean).pop()}`;
+    // some constructs confuse dvisvgm (for instance \color inside the font key of a node, which
+    // leaves its SVG groups unbalanced): the figure is compiled again through PDF, if pdftocairo is installed
+    return (await viaPdf(work, out, { preamble, code, root, engine })) ?? { ok: false, error };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
+}
+
+const PDF_ENGINE = { pdflatex: 'pdflatex', latex: 'pdflatex', lualatex: 'lualatex', xelatex: 'xelatex' };
+
+// PDF route: pdflatex, then pdftocairo (poppler); null when it is not possible
+async function viaPdf(work, out, { preamble, code, root, engine }) {
+  const dir = path.join(work, 'pdf');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'fig.tex'), tikzDocument(preamble, code, { pdf: true }));
+  const args = ['-interaction=nonstopmode', '-halt-on-error', `-output-directory=${dir}`, path.join(dir, 'fig.tex')];
+  const tex = await run(PDF_ENGINE[engine] ?? 'pdflatex', args, { cwd: root, env: texEnv() });
+  if (tex.code !== 0) return null;
+  const svg = await run('pdftocairo', ['-svg', path.join(dir, 'fig.pdf'), out], { cwd: root });
+  if (svg.code !== 0 || !fs.existsSync(out)) { fs.rmSync(out, { force: true }); return null; }
+  return { ok: true, file: out };
 }
 
 export async function compileTikz(jobs, opts) {

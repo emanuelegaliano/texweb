@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 // Reading the preamble: macros (for KaTeX and for the text), colors, bibliography, metadata.
 // The text is read with a small brace scanner: the preamble is full of TikZ and tcolorbox
 // code that does not need to be understood, only the definitions must be recognized.
@@ -23,13 +26,27 @@ export function readBalanced(src, i, open = '{', close = '}', { comments = true 
 
 const skipWs = (src, i) => { while (i < src.length && /\s/.test(src[i])) i++; return i; };
 
-// strips comments (but not \%)
-export const stripComments = (s) => s.replace(/(^|[^\\])%.*$/gm, '$1');
+// strips comments (but not \%); as in LaTeX, a comment also removes the line break after it
+// and the indentation of the next line, so that macro bodies written as {%\n ... %\n} get no spaces
+export const stripComments = (s) => s.replace(/(^|[^\\])%[^\n]*(?:\n[ \t]*)?/g, '$1');
 
-export function readPreamble(mainSrc) {
+// replaces \input{file} and \include{file} with the file's text (comments removed), relative to root,
+// so that macros and colors defined in a separate file of the preamble are read too
+export function expandInputs(src, root, depth = 0) {
+  if (!root || depth > 5) return src;
+  return src.replace(/\\(?:input|include)\s*\{([^}]+)\}/g, (all, name) => {
+    const base = path.resolve(root, name.trim());
+    const file = fs.existsSync(base) && fs.statSync(base).isFile() ? base : `${base}.tex`;
+    if (!fs.existsSync(file)) return all;
+    return expandInputs(stripComments(fs.readFileSync(file, 'utf8')), root, depth + 1);
+  });
+}
+
+// root: the project folder, used to follow \input in the preamble
+export function readPreamble(mainSrc, { root } = {}) {
   const begin = mainSrc.indexOf('\\begin{document}');
   const raw = begin >= 0 ? mainSrc.slice(0, begin) : '';
-  const src = stripComments(raw);
+  const src = expandInputs(stripComments(raw), root);
   const classLine = (src.match(/\\documentclass(\[[^\]]*\])?\{[^}]*\}/) ?? ['\\documentclass{article}'])[0];
 
   const macros = {};       // name -> { nargs, default, body }
@@ -97,7 +114,8 @@ export function readPreamble(mainSrc) {
     else listings.language = lang;
   }
 
-  return { raw, classLine, macros, colors, bibFiles, meta, listings };
+  // expanded: the preamble with its \input files, so that TikZ figures are recompiled when they change
+  return { raw, expanded: src, classLine, macros, colors, bibFiles, meta, listings };
 }
 
 function colorToHex(model, value) {

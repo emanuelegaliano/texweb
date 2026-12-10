@@ -7,7 +7,8 @@ export const MACRO_SIGNATURES = {
   part: 's o m', chapter: 's o m', section: 's o m', subsection: 's o m', subsubsection: 's o m',
   paragraph: 's o m', subparagraph: 's o m',
   textbf: 'm', textit: 'm', emph: 'm', texttt: 'm', textsf: 'm', textsc: 'm', underline: 'm', textrm: 'm',
-  textcolor: 'm m', text: 'm', mbox: 'm',
+  textcolor: 'm m', text: 'm', mbox: 'm', makebox: 'o o m',
+  colorbox: 'm m', fcolorbox: 'm m m', lettrine: 'o m m', resizebox: 's m m m',
   footnote: 'o m', url: 'm', href: 'm m',
   label: 'm', ref: 'm', eqref: 'm', pageref: 'm', autoref: 'm', cref: 'm', Cref: 'm',
   cite: 'o o m', citetitle: 'o o m', citeauthor: 'o o m', textcite: 'o o m', parencite: 'o o m',
@@ -20,6 +21,7 @@ export const MACRO_SIGNATURES = {
   addcontentsline: 'm m m', renewcommand: 's m o o m', newcommand: 's m o o m', thispagestyle: 'm',
   pagestyle: 'm', rule: 'o m m', color: 'm', fontsize: 'm m', lstinputlisting: 'o m',
   toprule: 'o', midrule: 'o', bottomrule: 'o', cmidrule: 'o m', cline: 'm',
+  enlargethispage: 's m', fontfamily: 'm', title: 'm', author: 'm', date: 'm',
   // algorithmicx
   State: '', Statex: '', If: 'm', ElsIf: 'm', Else: '', EndIf: '', For: 'm', ForAll: 'm', EndFor: '',
   While: 'm', EndWhile: '', Repeat: '', Until: 'm', Loop: '', EndLoop: '',
@@ -43,6 +45,9 @@ export const IGNORED_MACROS = new Set([
   'newpage', 'pagebreak', 'linebreak', 'FloatBarrier', 'phantomsection', 'addcontentsline',
   'setlength', 'addtolength', 'setcounter', 'renewcommand', 'newcommand', 'thispagestyle', 'pagestyle',
   'frontmatter', 'mainmatter', 'backmatter', 'maketitle', 'tableofcontents', 'listoffigures',
+  'raggedbottom', 'flushbottom', 'enlargethispage', 'begingroup', 'endgroup', 'fontfamily',
+  // in the document body: the site takes title and author from the preamble or the configuration
+  'title', 'author', 'date',
   'color', 'fontsize', 'protect', 'nopagebreak', 'allowbreak', 'relax', 'strut',
 ]);
 

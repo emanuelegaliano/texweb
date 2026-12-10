@@ -3,7 +3,7 @@
 ## Requirements
 
 - **Node.js 20** or later.
-- **TeX Live** (or MacTeX) with `latex` and `dvisvgm`, to compile TikZ figures to SVG.
+- **TeX Live** (or MacTeX) with `latex` and `dvisvgm`, to compile TikZ figures to SVG. Optionally `pdftocairo` (poppler), used for the rare figures `dvisvgm` cannot convert.
 - **Ghostscript** (`gs`), only if you include PDF images with `\includegraphics`: they are converted to PNG.
 
 ## Install texweb

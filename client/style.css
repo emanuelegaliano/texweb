@@ -154,6 +154,10 @@ li.tw-custom::before { content: attr(data-label); position: absolute; right: 100
 .tw-sf { font-family: var(--font-sans); }
 .tw-sc { font-variant: small-caps; }
 .tw-nobr { white-space: nowrap; }
+/* \colorbox, \fcolorbox */
+.tw-fbox { display: inline-block; padding: 0.05em 0.3em; border: 1px solid transparent; border-radius: 3px; line-height: 1.35; }
+/* \lettrine: drop cap over two lines */
+.tw-lettrine { float: left; font-size: 3.1em; line-height: 0.85; margin: 0.06em 0.08em 0 0; font-weight: 600; color: var(--accent); }
 .tw-center { text-align: center; }
 code { font-family: var(--font-mono); font-size: 0.86em; }
 blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--ink-soft); }

@@ -13,7 +13,7 @@ Run `texweb check` on an existing project to see what is missing before you star
 | | |
 |---|---|
 | structure | `\part`, `\chapter`, `\section`, `\subsection`, `\subsubsection`, `\paragraph`, `\subparagraph` (also starred), `\appendix`, `\input`, `\include` |
-| text | `\textbf`, `\emph`, `\textit`, `\texttt`, `\textsf`, `\textsc`, `\textrm`, `\underline`, `\textcolor`, `\mbox`, `\footnote`, `\url`, `\href`, `\\`, accents (`\'e`), quotes (` `` '' `), dashes (`--`, `---`), `~`, `\LaTeX`, `\ldots` and the common symbols |
+| text | `\textbf`, `\emph`, `\textit`, `\texttt`, `\textsf`, `\textsc`, `\textrm`, `\underline`, `\textcolor` (also with xcolor mixes such as `Accent!20!white`), `\colorbox`, `\fcolorbox`, `\lettrine` (drop cap), `\mbox`, `\makebox`, `\resizebox` (the content; around a `tikzpicture` the whole content is compiled as one figure), `\footnote`, `\url`, `\href`, `\\`, accents (`\'e`), quotes (` `` '' `), dashes (`--`, `---`), `~`, `\LaTeX`, `\ldots` and the common symbols |
 | groups | `{\bfseries ...}`, `{\itshape ...}`, `{\em ...}`, `{\ttfamily ...}`, `{\color{...} ...}` |
 | references | `\label`, `\ref`, `\eqref`, `\pageref`, `\autoref`, `\cref`, `\Cref` |
 | citations | `\cite`, `\parencite`, `\textcite`, `\citetitle`, `\citeauthor` (with pre- and post-notes), `\printbibliography` |
@@ -28,7 +28,7 @@ Run `texweb check` on an existing project to see what is missing before you star
 | code | `lstlisting`, `verbatim`, `minted`, `\verb` (colored with the [`highlight`](configuration.md#code-highlighting) option) |
 | other | `quote`, `quotation`, `center`, `flushleft`, `flushright`, `minipage` |
 | skipped | `titlepage`, `comment` |
-| ignored | PDF layout commands: `\centering`, `\noindent`, `\vspace`, `\hspace`, `\small`, `\large`, `\clearpage`, `\newpage`, `\setlength`, `\setcounter`, `\maketitle`, `\tableofcontents`, `\frontmatter`, `\mainmatter`, `\backmatter`, ... |
+| ignored | PDF layout commands: `\centering`, `\noindent`, `\vspace`, `\hspace`, `\small`, `\large`, `\fontfamily`, `\clearpage`, `\newpage`, `\raggedbottom`, `\enlargethispage`, `\setlength`, `\setcounter`, `\maketitle`, `\tableofcontents`, `\listof...` (also lists made with tocloft's `\newlistof`), `\frontmatter`, `\mainmatter`, `\backmatter`, `\title`/`\author`/`\date` in the body, `\qedhere` in formulas, ... |
 
 ## Footnotes
 
@@ -42,7 +42,7 @@ The number of an equation sits at the right edge, as in the PDF. When a formula 
 
 ## Preamble macros
 
-Macros defined with `\newcommand` (with or without arguments, with a default for the first one) are expanded in the text, and passed to KaTeX for formulas. Macros defined with `\def` or `\NewDocumentCommand` are not expanded: inside TikZ figures they work anyway, because LaTeX compiles them.
+Macros defined with `\newcommand` (with or without arguments, with a default for the first one) are expanded in the text, and passed to KaTeX for formulas. Files loaded in the preamble with `\input` are read too. Macros defined with `\def` or `\NewDocumentCommand` are not expanded: inside TikZ figures they work anyway, because LaTeX compiles them.
 
 ## Adding a command
 

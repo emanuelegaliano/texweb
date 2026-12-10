@@ -73,7 +73,8 @@ export class Renderer {
     this.t = getLocale(config.lang);
     this.boxes = { ...DEFAULT_BOXES, ...config.boxes };
     this.floatNames = { ...this.t.floats, ...config.floatNames };
-    this.katexMacros = config.katexMacros ?? {};
+    // \qedhere (amsthm) has nothing to place on the web
+    this.katexMacros = { '\\qedhere': '', ...config.katexMacros };
 
     this.pages = [];
     this.page = this.newPage({ slug: 'index', title: preamble.meta.title ?? config.title ?? this.t.untitled, kind: 'index' });
@@ -199,8 +200,19 @@ export class Renderer {
     return html;
   }
 
+  // a color name, also as an xcolor mix: Accent!6!white, red!70!black, Accent!20 (mixed with white)
   color(name) {
-    return this.preamble.colors[name] ? `var(--tex-${name})` : name.replace(/!.*/, '');
+    const base = (c) => (this.preamble.colors[c] ? `var(--tex-${c})` : c);
+    const parts = name.trim().split('!');
+    let css = base(parts[0]);
+    for (let k = 1; k < parts.length; k += 2) {
+      const pct = Number(parts[k]);
+      if (!Number.isFinite(pct)) break;
+      // mixed with white: a tint over the page background, so it also works in dark mode
+      const other = parts[k + 1] || 'white';
+      css = `color-mix(in srgb, ${css} ${pct}%, ${other === 'white' ? 'transparent' : base(other)})`;
+    }
+    return css;
   }
 
   // ------------------------------------------------------------------ macros
@@ -225,6 +237,8 @@ export class Renderer {
     }
     if (IGNORED_MACROS.has(name)) return;
     if (this.preamble.macros[name]) { this.expandUserMacro(n, ctx, flow); return; }
+    // \listoftables, \listofalgorithms and the lists made with tocloft's \newlistof
+    if (/^listof[a-zA-Z]+$/.test(name)) return;
 
     const guess = closest(name, [...Object.keys(this.macroHandlers), ...Object.keys(this.preamble.macros), ...IGNORED_MACROS, ...Object.keys(TEXT_SYMBOLS)].filter((m) => m.length > 2));
     this.diag.error(ctx.file, line, `unknown command \\${name}${guess ? ` (did you mean \\${guess}?)` : ''}`);
@@ -235,7 +249,8 @@ export class Renderer {
   expandUserMacro(n, ctx, flow) {
     const m = this.preamble.macros[n.content];
     if (m.mathOnly) { this.diag.error(ctx.file, lineOf(n), `\\${n.content} can only be used in math mode`); return; }
-    let body = m.body;
+    // spaces at the ends of the body would end up around the expansion
+    let body = m.body.trim();
     const args = (n.args ?? []).map((x) => (hasArg(x) ? sourceOfArg(ctx, x) : null));
     for (let k = 0; k < m.nargs; k++) body = body.replaceAll(`#${k + 1}`, args[k] ?? m.default ?? '');
     const sub = parseString(body, ctx.file, this.extra);
@@ -274,6 +289,19 @@ export class Renderer {
       textrm: wrap('', ''),
       text: wrap('', ''),
       mbox: wrap('<span class="tw-nobr">', '</span>'),
+      // \makebox[width][pos]{content} and \resizebox{w}{h}{content}: the content, without the PDF sizing
+      makebox: function (n, ctx, flow, a) { this.renderInto(a[2]?.content ?? [], ctx, flow); },
+      resizebox: function (n, ctx, flow, a) { this.resizebox(n, ctx, flow, a[3]); },
+      colorbox: function (n, ctx, flow, a) {
+        flow.inline(`<span class="tw-fbox" style="background:${this.color(argText(a[0]))}">${this.inlineArg(a[1], ctx)}</span>`);
+      },
+      fcolorbox: function (n, ctx, flow, a) {
+        flow.inline(`<span class="tw-fbox" style="border-color:${this.color(argText(a[0]))};background:${this.color(argText(a[1]))}">${this.inlineArg(a[2], ctx)}</span>`);
+      },
+      // \lettrine{L}{a}: drop cap
+      lettrine: function (n, ctx, flow, a) {
+        flow.inline(`<span class="tw-lettrine">${this.inlineArg(a[1], ctx)}</span>${this.inlineArg(a[2], ctx)}`);
+      },
       underline: wrap('<u>', '</u>'),
       textcolor: function (n, ctx, flow, a) { flow.inline(`<span style="color:${this.color(argText(a[0]))}">${this.inlineArg(a[1], ctx)}</span>`); },
       '\\': function (n, ctx, flow) { flow.inline('<br>'); },
@@ -635,8 +663,15 @@ export class Renderer {
     return `<img class="tw-img" src="media/${escAttr(out)}" alt=""${style ? ` style="${style}"` : ''}>`;
   }
 
+  // \resizebox around a tikzpicture: the whole content becomes one figure, so the definitions
+  // written before the picture (\providecommand, \tikzset, ...) are compiled with it
+  resizebox(n, ctx, flow, content) {
+    if (containsEnv(content?.content, 'tikzpicture')) { flow.block(this.tikzPH(sourceOfArg(ctx, content), ctx, n)); return; }
+    this.renderInto(content?.content ?? [], ctx, flow);
+  }
+
   tikzPH(code, ctx, node) {
-    const hash = crypto.createHash('sha1').update(this.preamble.raw).update(code).digest('hex').slice(0, 16);
+    const hash = crypto.createHash('sha1').update(this.preamble.expanded ?? this.preamble.raw).update(code).digest('hex').slice(0, 16);
     if (!this.tikz.has(hash)) this.tikz.set(hash, { code, file: ctx.file, line: lineOf(node) });
     return `${PH}T${hash}${PH}`;
   }
@@ -727,9 +762,29 @@ function roman(n) {
 function sourceOfArg(ctx, a) {
   const c = a?.content ?? [];
   if (!c.length) return '';
-  const first = c[0].position, last = c[c.length - 1].position;
-  if (!first || !last) return argText(a);
-  return ctx.src.slice(first.start.offset, last.end.offset);
+  const first = c[0].position, end = endOffset(c[c.length - 1]);
+  if (!first || end == null) return argText(a);
+  return ctx.src.slice(first.start.offset, end);
+}
+
+// end of a node in the source: the position of a macro does not include its arguments
+function endOffset(n) {
+  let end = n.position?.end.offset ?? null;
+  for (const x of n.args ?? []) {
+    const last = x.content?.[x.content.length - 1];
+    const e = last ? endOffset(last) : null;
+    // + 1 for the closing brace or bracket
+    if (e != null) end = Math.max(end ?? 0, e + (x.closeMark ? x.closeMark.length : 0));
+  }
+  return end;
+}
+
+function containsEnv(nodes, name) {
+  for (const n of nodes ?? []) {
+    if (n.type === 'environment' && envName(n) === name) return true;
+    if (Array.isArray(n.content) && containsEnv(n.content, name)) return true;
+  }
+  return false;
 }
 
 function containsMacro(nodes, name) {

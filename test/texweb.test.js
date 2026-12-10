@@ -194,3 +194,47 @@ test('language of a listing from minted, language=, style= and \\lstset', async 
   assert.equal(listingLanguage('\\begin{lstlisting}', listings), 'bash');
   assert.equal(listingLanguage('\\begin{verbatim}', listings), null);
 });
+
+test('preamble macros with an optional argument, xcolor mixes and \\input in the preamble', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'texweb-'));
+  fs.writeFileSync(path.join(dir, 'common.tex'), [
+    '\\definecolor{Accent}{HTML}{0B3A3E}',
+    '\\newcommand{\\colorBox}[2][Accent]{%',
+    '  \\begingroup%',
+    '  \\setlength{\\fboxsep}{3.5pt}% padding',
+    '  \\fcolorbox{#1}{#1!6!white}{#2}%',
+    '  \\endgroup%',
+    '}',
+  ].join('\n'));
+  const p = readPreamble('\\documentclass{book}\n\\input{common}\n\\begin{document}', { root: dir });
+  assert.equal(p.colors.Accent, '#0b3a3e');
+  assert.equal(p.macros.colorBox.default, 'Accent');
+  const { html, diag } = render('\\chapter{A}\\label{ch:a}\nSee \\colorBox[red]{Chapter~\\ref{ch:a}} and \\colorBox{x}.', {
+    preamble: '\\definecolor{Accent}{HTML}{0B3A3E}\n\\newcommand{\\colorBox}[2][Accent]{%\n  \\fcolorbox{#1}{#1!6!white}{#2}%\n}',
+  });
+  assert.deepEqual(diag.items, []);
+  // the argument keeps the arguments of its last command (\ref{ch:a}), and no spaces are added around the box
+  assert.match(html, /border-color:red;background:color-mix\(in srgb, red 6%, transparent\)">Chapter&nbsp;<a class="tw-ref" href="a.html">1<\/a><\/span> and/);
+  assert.match(html, /border-color:var\(--tex-Accent\)[^>]*>x<\/span>\./);
+});
+
+test('drop caps, boxes, PDF-only commands and \\qedhere', () => {
+  const { r, html, diag } = render(String.raw`
+\title{T}\author{A}\raggedbottom\listofalgorithms\listofmyequations
+\chapter{A}
+\enlargethispage{3cm}
+\lettrine{L}{a} ricostruzione, \makebox[\textwidth][c]{centered} and \resizebox{0.5\textwidth}{!}{scaled}.
+{\fontfamily{pzc}\selectfont Name}
+\resizebox{\textwidth}{!}{%
+  \providecommand{\cube}{x}
+  \begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}
+}
+\[ x \geq 1. \qedhere \]`);
+  assert.deepEqual(diag.items, []);
+  assert.match(html, /<span class="tw-lettrine">L<\/span>a ricostruzione, centered and scaled\./);
+  assert.match(html, /Name/);
+  // \resizebox around a tikzpicture: one figure, with the definitions written before the picture
+  assert.equal(r.tikz.size, 1);
+  assert.match([...r.tikz.values()][0].code, /\\providecommand\{\\cube\}\{x\}[\s\S]*\\end\{tikzpicture\}/);
+  assert.match(html, /class="tw-math"/);
+});

@@ -96,7 +96,7 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
   const diag = new Diagnostics(root);
   const mainFile = path.resolve(root, cfg.main);
   const mainSrc = fs.readFileSync(mainFile, 'utf8');
-  const preamble = readPreamble(mainSrc);
+  const preamble = readPreamble(mainSrc, { root });
   const lang = cfg.lang ?? detectLang(preamble.raw);
   const bibFiles = preamble.bibFiles.map((f) => path.resolve(root, f.endsWith('.bib') ? f : `${f}.bib`));
   const bib = loadBib(bibFiles);
@@ -129,7 +129,7 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
       // the site's text column is wider than the PDF's: figures are scaled by the same factor,
       // so the text inside figures stays in proportion with the text of the page
       const head = fs.readFileSync(res.file, 'utf8').slice(0, 600);
-      const w = Number((head.match(/width='([\d.]+)pt'/) ?? [])[1]);
+      const w = Number((head.match(/width=['"]([\d.]+)pt['"]/) ?? [])[1]);
       const style = w ? ` style="width:${Math.round(w * 1.333 * (cfg.tikzScale ?? 1.35))}px"` : '';
       tikzHtml.set(hash, `<img class="tw-tikz" src="tikz/${hash}.svg" alt=""${style}>`);
     } else {
