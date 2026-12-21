@@ -20,6 +20,7 @@ main.tex ─┬─ preamble ──► macros, colors, bibliography, language
 7. **Widgets.** `src/site.js` loads every widget definition through Vite (so widgets can import CSS and TypeScript) to read its name and parameters, and the renderer checks each `\begin{widget}` against them. The page gets a placeholder with the validated parameters and the compiled PDF figure.
 8. **Site.** Pages are written to `.texweb/site/` with a small generated `entry.js` that lazily imports the widgets. In development Vite serves that folder and the watcher regenerates it on every save; `texweb build` runs a Vite production build into `dist/`.
 9. **Runtime.** `client/runtime.js` handles the theme toggle, the table of contents, and mounts each widget when it is about to enter the screen.
+10. **Live update.** Vite does not watch `.texweb/` and does not reload the page by itself. When a generation ends, with the saves that arrived meanwhile included, the server sends `texweb:update`; the page (`client/live.js`) fetches its new HTML and swaps in the title, the top bar, the table of contents and the content. The block of text that was at the top of the screen stays where it was, found again by its place and its text, and mounted widgets whose HTML has not changed are kept. When the code of a widget changes the page reloads, and the position goes through `sessionStorage`.
 
 ## Repository layout
 
@@ -38,6 +39,7 @@ main.tex ─┬─ preamble ──► macros, colors, bibliography, language
 | `src/server.js` | Vite configuration, development server, build |
 | `src/diagnostics.js` | errors and warnings with file and line |
 | `client/runtime.js` | page runtime |
+| `client/live.js` | live update of the page in development |
 | `client/index.js`, `client/lib/` | the widget kit, imported as `texweb/client` |
 | `client/style.css`, `client/toolkit.css` | site and kit styles |
 | `latex/texweb.sty` | the `widget` environment for the PDF |

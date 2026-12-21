@@ -351,7 +351,7 @@ function pageHtml(page, { site, pages, diag }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<style>${themeCss(site)}</style>
+<style id="tw-palette">${themeCss(site)}</style>
 <script>try{var m=localStorage.getItem('texweb-theme-mode');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}</script>
 </head>
 <body>

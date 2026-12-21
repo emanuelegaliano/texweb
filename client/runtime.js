@@ -7,20 +7,29 @@ import '@fontsource/source-sans-3/600.css';
 import '@fontsource/jetbrains-mono/400.css';
 import './style.css';
 import { t } from './lib/i18n.js';
+import { liveUpdate } from './live.js';
 
 // runtime of the generated pages: theme, table of contents, widget mounting
 export function start({ widgets }) {
+  // what depends on the content of the page, done again when the dev server swaps it in
+  const content = () => {
+    spy();
+    reportError();
+    mountWidgets(widgets);
+  };
+  // dev server only: before anything changes the page, so that it can tell what changed
+  if (import.meta.hot) liveUpdate(import.meta.hot, { content, widgetSource: (el) => widgetSource.get(el) });
   theme();
-  spy();
   sidenotes();
-  reportError();
-  mountWidgets(widgets);
+  content();
 }
 
 // "report an error": a new issue prefilled with page, section, source file and the selected text
+const reportLinks = new WeakSet();
 function reportError() {
   const link = document.querySelector('.tw-report');
-  if (!link) return;
+  if (!link || reportLinks.has(link)) return;
+  reportLinks.add(link);
   const base = link.getAttribute('href');
   const info = JSON.parse(link.dataset.issue || '{}');
   // the section being read: the last heading above the top of the screen
@@ -113,10 +122,12 @@ function theme() {
 }
 
 // highlights in the table of contents the section being read
+let spyObserver = null;
 function spy() {
+  spyObserver?.disconnect();
   const links = new Map([...document.querySelectorAll('.tw-nav-sec a')].map((a) => [a.getAttribute('href').slice(1), a]));
   if (!links.size) return;
-  const io = new IntersectionObserver((entries) => {
+  const io = spyObserver = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       links.forEach((a, id) => a.classList.toggle('current', id === e.target.id));
@@ -127,8 +138,13 @@ function spy() {
 
 // widgets load when they are about to enter the screen; until they are ready
 // (or if something goes wrong) the static version compiled by LaTeX stays visible
+let widgetObserver = null;
+// the HTML of each widget as written in the page, before mounting: the dev server keeps a
+// mounted widget across an update when the new page has the same one
+const widgetSource = new WeakMap();
 function mountWidgets(registry) {
-  const io = new IntersectionObserver((entries) => {
+  widgetObserver?.disconnect();
+  const io = widgetObserver = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       io.unobserve(e.target);
@@ -147,6 +163,7 @@ async function mount(el, registry) {
   const name = el.dataset.widget;
   const load = registry[name];
   if (!load || el.dataset.state) return;
+  widgetSource.set(el, el.outerHTML);
   el.dataset.state = 'loading';
   try {
     const def = (await load()).default;

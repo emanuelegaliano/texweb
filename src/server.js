@@ -9,7 +9,7 @@ const variants = (p) => [...new Set([p, fs.realpathSync.native(p)])];
 
 // Vite configuration shared by dev and build: the root is the generated folder,
 // the project's widgets import 'texweb/client' and the framework's dependencies
-function viteConfig(root, cfg, { server, ...extra } = {}) {
+function viteConfig(root, cfg, { server, plugins = [], ...extra } = {}) {
   return {
     root: cfg.siteDir,
     base: './',
@@ -19,8 +19,20 @@ function viteConfig(root, cfg, { server, ...extra } = {}) {
     appType: 'mpa',
     resolve: { alias: { 'texweb/client': path.join(FRAMEWORK, 'client', 'index.js') } },
     server: { fs: { allow: [...variants(root), ...variants(FRAMEWORK)] }, ...server },
-    plugins: [frameworkDeps()],
+    plugins: [frameworkDeps(), ...plugins],
     ...extra,
+  };
+}
+
+// the sources are texweb's business: it regenerates the site and only then tells the page.
+// Without this Vite would reload the page by itself as soon as a widget changes,
+// before the site is regenerated
+function quietSources(isSource) {
+  return {
+    name: 'texweb:quiet-sources',
+    hotUpdate({ file }) {
+      if (isSource(path.normalize(file))) return [];
+    },
   };
 }
 
@@ -53,14 +65,30 @@ export async function dev(root, { port = 5180, overrides = {} } = {}) {
   root = path.resolve(root);
   let cfg = await loadConfig(root, overrides);
   fs.mkdirSync(cfg.siteDir, { recursive: true });
-  const server = await createServer(viteConfig(root, cfg, { server: { port } }));
 
+  // regenerate when a .tex, a .bib, the configuration or a widget changes
+  const watched = (f) => !f.startsWith(cfg.cacheDir) && !f.includes(`${path.sep}node_modules${path.sep}`)
+    && (/\.(tex|bib|sty)$/.test(f) || f.endsWith('texweb.config.js') || f.startsWith(cfg.widgetsDir) || f === cfg.pdfFile);
+  // the generated site is not watched: texweb writes it, and tells the page when it is complete
+  const generated = variants(cfg.cacheDir);
+  const isGenerated = (f) => generated.some((d) => f === d || f.startsWith(d + path.sep));
+  const server = await createServer(viteConfig(root, cfg, {
+    server: { port, watch: { ignored: [isGenerated] } },
+    plugins: [quietSources(watched)],
+  }));
+
+  const entry = () => { try { return fs.readFileSync(path.join(cfg.siteDir, 'entry.js'), 'utf8'); } catch { return null; } };
   const regen = async () => {
     server.moduleGraph.invalidateAll();
     try {
       report(await generate(root, cfg, server, { dev: true }), root);
+      return true;
     } catch (e) {
       console.error(`  generation failed: ${e.stack ?? e}`);
+      return false;
+    } finally {
+      // what the browser loaded during the generation must be read again
+      server.moduleGraph.invalidateAll();
     }
   };
   // listen first, then generate: loading widgets that import CSS needs a running server
@@ -69,20 +97,44 @@ export async function dev(root, { port = 5180, overrides = {} } = {}) {
   const url = server.resolvedUrls.local[0];
   console.log(`\n  texweb ready at ${url}\n`);
 
-  // regenerate when a .tex, a .bib, the configuration or a widget changes
-  let timer = null;
-  const watched = (f) => !f.startsWith(cfg.cacheDir) && !f.includes(`${path.sep}node_modules${path.sep}`)
-    && (/\.(tex|bib|sty)$/.test(f) || f.endsWith('texweb.config.js') || f.startsWith(cfg.widgetsDir) || f === cfg.pdfFile);
+  // Saves that arrive during a generation are collected and generated right after it;
+  // the page is told only at the end, when every file is written. It swaps in the new
+  // content without reloading (client/live.js); it reloads only when the code of a widget
+  // has changed, because a module already loaded cannot be replaced.
+  let timer = null, running = false, reload = false;
+  const changed = new Set();
+  const flush = async () => {
+    if (running || !changed.size) return;
+    running = true;
+    const files = [...changed];
+    changed.clear();
+    for (const f of files) console.log(`  changed ${path.relative(root, f)}`);
+    let ok = false;
+    try {
+      if (files.some((f) => f.endsWith('texweb.config.js'))) cfg = await loadConfig(root, overrides);
+      reload ||= files.some((f) => f.startsWith(cfg.widgetsDir));
+      const before = entry();
+      ok = await regen();
+      reload ||= entry() !== before;
+    } catch (e) {
+      console.error(`  texweb.config.js: ${e.message ?? e}`);
+    } finally {
+      running = false;
+    }
+    if (changed.size) {
+      clearTimeout(timer);
+      timer = setTimeout(flush, 80);
+      return;
+    }
+    if (ok) server.ws.send({ type: 'custom', event: 'texweb:update', data: { reload } });
+    reload = false;
+  };
   server.watcher.add(root);
-  server.watcher.on('all', async (_event, file) => {
+  server.watcher.on('all', (_event, file) => {
     if (!watched(file)) return;
+    changed.add(file);
     clearTimeout(timer);
-    timer = setTimeout(async () => {
-      console.log(`  changed ${path.relative(root, file)}`);
-      if (file.endsWith('texweb.config.js')) cfg = await loadConfig(root, overrides);
-      await regen();
-      server.ws.send({ type: 'full-reload' });
-    }, 80);
+    timer = setTimeout(flush, 80);
   });
   return server;
 }

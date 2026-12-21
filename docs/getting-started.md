@@ -39,7 +39,7 @@ To have a `texweb` command available everywhere, run `npm link` in the repositor
    ```bash
    node /path/to/texweb/bin/texweb.js dev .
    ```
-5. **Write.** Every time you save a `.tex`, a `.bib` or a widget, the page reloads. Errors appear in the terminal and at the top of the page, with file and line.
+5. **Write.** Every time you save a `.tex`, a `.bib` or a widget, the page updates once the site is regenerated, without reloading and at the same point of the text. Saving a widget reloads the page, at the same point too. Errors appear in the terminal and at the top of the page, with file and line.
 6. **Ignore the generated files**: add `.texweb/` (cache and working site) and `dist/` (built site) to the notes' `.gitignore`.
 
 The PDF is compiled exactly as before, with `latexmk -pdf` or LaTeX Workshop.
