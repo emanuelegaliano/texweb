@@ -20,8 +20,40 @@ export function start({ widgets }) {
   // dev server only: before anything changes the page, so that it can tell what changed
   if (import.meta.hot) liveUpdate(import.meta.hot, { content, widgetSource: (el) => widgetSource.get(el) });
   theme();
+  menu();
   sidenotes();
   content();
+}
+
+// narrow screens: the button beside the title opens the table of contents as a panel.
+// It closes with the button, a link, a click outside, Escape, or when the screen widens.
+// The panel keeps the same element across a dev server update, so this is done once.
+function menu() {
+  const btn = document.querySelector('.tw-menu');
+  const nav = document.querySelector('.tw-nav');
+  if (!btn || !nav) return;
+  const root = document.documentElement;
+  const isOpen = () => root.classList.contains('tw-nav-open');
+  const set = (open) => {
+    if (open) root.style.setProperty('--tw-bar', `${document.querySelector('.tw-topbar')?.getBoundingClientRect().bottom ?? 0}px`);
+    root.classList.toggle('tw-nav-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    // the page being read, a third of the way down the panel
+    const current = nav.querySelector('.tw-nav-ch.current, .tw-nav-part.current');
+    if (current) nav.scrollTop = current.offsetTop - nav.clientHeight / 3;
+  };
+  btn.addEventListener('click', () => set(!isOpen()));
+  document.addEventListener('click', (e) => {
+    if (!isOpen() || btn.contains(e.target)) return;
+    if (!nav.contains(e.target) || e.target.closest('a')) set(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isOpen()) return;
+    set(false);
+    btn.focus();
+  });
+  matchMedia('(min-width: 1100px)').addEventListener('change', (e) => { if (e.matches) set(false); });
 }
 
 // "report an error": a new issue prefilled with page, section, source file and the selected text

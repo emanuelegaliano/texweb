@@ -306,6 +306,14 @@ function credits(list) {
   return `<ul class="tw-credits">${list.map(line).join('')}</ul>`;
 }
 
+// three lines beside the title: on screens too narrow for the side column they open the
+// table of contents as a panel
+function menuButton(t) {
+  const lines = ['M2.5 4h11', 'M2.5 8h11', 'M2.5 12h11'].map((d, i) => `<path class="l${i + 1}" d="${d}"/>`).join('');
+  return `<button class="tw-menu" type="button" aria-label="${esc(t.contents)}" title="${esc(t.contents)}" aria-controls="tw-nav" aria-expanded="false">`
+    + `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">${lines}</svg></button>`;
+}
+
 // the PDF of the notes, in a new tab
 function pdfButton(site) {
   if (!site.pdf) return '';
@@ -355,9 +363,9 @@ function pageHtml(page, { site, pages, diag }) {
 <script>try{var m=localStorage.getItem('texweb-theme-mode');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}</script>
 </head>
 <body>
-<header class="tw-topbar"><a class="tw-brand" href="index.html">${esc(site.title)}</a><div class="tw-actions">${pdfButton(site)}${reportButton(page, site)}<button class="tw-theme" type="button" aria-label="${esc(t.toggleTheme)}" title="${esc(t.toggleTheme)}">◐</button></div></header>
+<header class="tw-topbar"><div class="tw-start">${menuButton(t)}<a class="tw-brand" href="index.html">${esc(site.title)}</a></div><div class="tw-actions">${pdfButton(site)}${reportButton(page, site)}<button class="tw-theme" type="button" aria-label="${esc(t.toggleTheme)}" title="${esc(t.toggleTheme)}">◐</button></div></header>
 <div class="tw-layout">
-<nav class="tw-nav" aria-label="${esc(t.contents)}">${nav(page, pages, t)}</nav>
+<nav class="tw-nav" id="tw-nav" aria-label="${esc(t.contents)}">${nav(page, pages, t)}</nav>
 <main class="tw-main">
 ${diagnosticsPanel(diag, t)}
 ${main}

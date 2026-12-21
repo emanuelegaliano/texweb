@@ -94,6 +94,20 @@ a { color: var(--accent-soft); text-decoration-thickness: 1px; text-underline-of
 .tw-pdf:hover { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, var(--rule)); }
 @media (max-width: 560px) { .tw-report-label { display: none; } .tw-report, .tw-pdf { padding: 0 0.7rem; } }
 .tw-theme { flex: none; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); border-radius: 999px; width: 2.1rem; height: 2.1rem; cursor: pointer; }
+/* the three lines beside the title open the table of contents when there is no room for its column;
+   open, they become an X */
+.tw-start { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.tw-menu {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 2.1rem; height: 2.1rem; margin-left: -0.45rem; padding: 0;
+  border: 0; border-radius: 0.5rem; background: none; color: var(--ink); cursor: pointer;
+}
+.tw-menu:hover, .tw-menu[aria-expanded="true"] { background: var(--surface); }
+.tw-menu path { transform-box: fill-box; transform-origin: center; transition: transform 0.2s ease, opacity 0.2s ease; }
+.tw-menu[aria-expanded="true"] .l1 { transform: translateY(4px) rotate(45deg); }
+.tw-menu[aria-expanded="true"] .l2 { opacity: 0; }
+.tw-menu[aria-expanded="true"] .l3 { transform: translateY(-4px) rotate(-45deg); }
+@media (min-width: 1100px) { .tw-menu { display: none; } }
 
 .tw-layout { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 80rem; margin: 0 auto; padding: 0 1rem; }
 @media (min-width: 1100px) { .tw-layout { grid-template-columns: 16rem minmax(0, 1fr); gap: 3rem; } }
@@ -101,6 +115,26 @@ a { color: var(--accent-soft); text-decoration-thickness: 1px; text-underline-of
 .tw-nav { display: none; font-family: var(--font-sans); font-size: 0.88rem; }
 @media (min-width: 1100px) {
   .tw-nav { display: block; position: sticky; top: 4.5rem; align-self: start; max-height: calc(100vh - 5.5rem); overflow: auto; padding: 2.5rem 0 2rem; }
+}
+/* narrower: a panel that slides in from the left, under the top bar (--tw-bar is its height,
+   set by the runtime), over the page darkened behind it */
+@media (max-width: 1099.98px) {
+  .tw-nav {
+    display: block; position: fixed; z-index: 16; top: var(--tw-bar, 3.4rem); bottom: 0; left: 0;
+    width: min(20rem, 88vw); overflow: auto; overscroll-behavior: contain;
+    padding: 1.2rem 0.8rem 2.5rem 0.8rem;
+    background: var(--bg); border-right: 1px solid var(--rule); box-shadow: 0 0 2rem rgb(0 0 0 / 0.18);
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s 0.25s;
+  }
+  .tw-nav-open .tw-nav { transform: none; visibility: visible; transition: transform 0.25s ease; }
+  body::after {
+    content: ''; position: fixed; z-index: 15; inset: var(--tw-bar, 3.4rem) 0 0;
+    background: rgb(0 0 0 / 0.35); opacity: 0; visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0s 0.25s;
+  }
+  .tw-nav-open body::after { opacity: 1; visibility: visible; transition: opacity 0.25s ease; }
+  html.tw-nav-open { overflow: hidden; }
 }
 .tw-nav ol { list-style: none; margin: 0; padding: 0; }
 .tw-nav a { display: block; color: var(--ink-soft); text-decoration: none; padding: 0.22rem 0.6rem; border-left: 2px solid transparent; }
