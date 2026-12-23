@@ -8,13 +8,15 @@ import { FRAMEWORK, loadConfig, generate, findWidgets } from './site.js';
 const variants = (p) => [...new Set([p, fs.realpathSync.native(p)])];
 
 // Vite configuration shared by dev and build: the root is the generated folder,
-// the project's widgets import 'texweb/client' and the framework's dependencies
-function viteConfig(root, cfg, { server, plugins = [], ...extra } = {}) {
+// the project's widgets import 'texweb/client' and the framework's dependencies.
+// The dev server has the 'vite' cache for itself: another Vite on the same folder would delete
+// the dependencies it is serving, and its widgets would stop loading
+function viteConfig(root, cfg, { server, plugins = [], cache = 'vite', ...extra } = {}) {
   return {
     root: cfg.siteDir,
     base: './',
     configFile: false,
-    cacheDir: path.join(cfg.cacheDir, 'vite'), // no stray .vite/ in the notes folder
+    cacheDir: path.join(cfg.cacheDir, cache), // no stray .vite/ in the notes folder
     logLevel: 'warn',
     appType: 'mpa',
     resolve: { alias: { 'texweb/client': path.join(FRAMEWORK, 'client', 'index.js') } },
@@ -144,7 +146,7 @@ export async function build(root, { force = false, overrides = {} } = {}) {
   const cfg = await loadConfig(root, overrides);
   fs.mkdirSync(cfg.siteDir, { recursive: true });
   // a server without HTTP, only to load the widget definitions
-  const loader = await createServer(viteConfig(root, cfg, { server: { middlewareMode: true, hmr: false }, appType: 'custom' }));
+  const loader = await createServer(viteConfig(root, cfg, { cache: 'vite-build', server: { middlewareMode: true, hmr: false }, appType: 'custom' }));
   const result = await generate(root, cfg, loader, { dev: false });
   await loader.close();
   report(result, root);
@@ -154,7 +156,7 @@ export async function build(root, { force = false, overrides = {} } = {}) {
     return;
   }
   const input = Object.fromEntries(fs.readdirSync(cfg.siteDir).filter((f) => f.endsWith('.html')).map((f) => [f.replace(/\.html$/, ''), path.join(cfg.siteDir, f)]));
-  await viteBuild(viteConfig(root, cfg, { build: { outDir: cfg.outDir, emptyOutDir: true, rollupOptions: { input } } }));
+  await viteBuild(viteConfig(root, cfg, { cache: 'vite-build', build: { outDir: cfg.outDir, emptyOutDir: true, rollupOptions: { input } } }));
   // Vite copies only what the pages import: the PDF is only linked
   if (result.pdf) fs.copyFileSync(path.join(cfg.siteDir, result.pdf), path.join(cfg.outDir, result.pdf));
   console.log(`  site ready in ${path.relative(process.cwd(), cfg.outDir) || cfg.outDir}`);
@@ -166,7 +168,7 @@ export async function check(root) {
   const cfg = await loadConfig(root);
   const hasWidgets = findWidgets(cfg.widgetsDir).length > 0;
   const loader = hasWidgets
-    ? await createServer(viteConfig(root, cfg, { root, server: { middlewareMode: true, hmr: false }, appType: 'custom' }))
+    ? await createServer(viteConfig(root, cfg, { cache: 'vite-check', root, server: { middlewareMode: true, hmr: false }, appType: 'custom' }))
     : null;
   const result = await generate(root, cfg, loader, { check: true });
   await loader?.close();

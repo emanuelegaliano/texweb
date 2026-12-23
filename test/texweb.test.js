@@ -319,3 +319,23 @@ test('logos and credits from the configuration on the home page', async () => {
   assert.ok(fs.existsSync(path.join(cfg.siteDir, 'logos', 'group logo.png')));
   assert.match(diag.items[0].message, /logo: file not found: images\/missing.png/);
 });
+
+test('check and build leave the Vite cache of a running dev server alone', async () => {
+  const { build, check } = await import('../src/server.js');
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'texweb-'))); // on macOS the temporary folder is a symlink
+  fs.writeFileSync(path.join(dir, 'notes.tex'), '\\documentclass{book}\n\\begin{document}\n\\chapter{A}\n\\begin{widget}{w}\\includegraphics{w.png}\\end{widget}\n\\end{document}\n');
+  fs.writeFileSync(path.join(dir, 'w.png'), 'png');
+  fs.mkdirSync(path.join(dir, 'widgets', 'w'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'widgets', 'w', 'index.js'), "import { defineWidget } from 'texweb/client';\nexport default defineWidget({ name: 'w', params: {}, mount() {} });\n");
+  // what a dev server leaves there: it keeps answering with these files as long as it runs
+  const deps = path.join(dir, '.texweb', 'vite', 'deps');
+  fs.mkdirSync(deps, { recursive: true });
+  fs.writeFileSync(path.join(deps, '_metadata.json'), '{"hash":"dev","configHash":"dev","lockfileHash":"dev","browserHash":"dev","optimized":{},"chunks":{}}');
+  fs.writeFileSync(path.join(deps, 'katex.js'), 'export default 1;');
+  for (const command of [check, build]) {
+    await command(dir);
+    assert.deepEqual(fs.readdirSync(deps).sort(), ['_metadata.json', 'katex.js'], command.name);
+    assert.match(fs.readFileSync(path.join(deps, '_metadata.json'), 'utf8'), /"hash":"dev"/, command.name);
+  }
+  assert.ok(fs.existsSync(path.join(dir, 'dist', 'index.html')));
+});
