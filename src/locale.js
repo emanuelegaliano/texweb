@@ -26,6 +26,8 @@ export const LOCALES = {
     diagnostics: (errors, warnings) => `${errors} errors, ${warnings} warnings`,
     reportError: 'Report an error',
     openPdf: 'Open the PDF',
+    begin: 'Begin',
+    model: '3D object',
     issue: {
       title: 'Error in', page: 'Page', section: 'Section', source: 'Source', selection: 'Selected text',
       describe: 'Describe the error here:',
@@ -55,6 +57,8 @@ export const LOCALES = {
     diagnostics: (errors, warnings) => `${errors} errori, ${warnings} avvisi`,
     reportError: 'Segnala un errore',
     openPdf: 'Apri il PDF',
+    begin: 'Inizia',
+    model: 'Oggetto 3D',
     issue: {
       title: 'Errore in', page: 'Pagina', section: 'Sezione', source: 'Sorgente', selection: 'Testo selezionato',
       describe: "Descrivi qui l'errore:",

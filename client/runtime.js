@@ -5,9 +5,18 @@ import '@fontsource/libertinus-serif/700.css';
 import '@fontsource/source-sans-3/400.css';
 import '@fontsource/source-sans-3/600.css';
 import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/federo/400.css';
 import './style.css';
+import './story.css';
+import './book.css';
 import { t } from './lib/i18n.js';
 import { liveUpdate } from './live.js';
+import { story, onCue } from './story.js';
+
+// widgets that come with texweb, used by commands of the dialect instead of the widget environment
+const BUILTIN = {
+  'texweb:model': () => import('./builtin/model.js'),
+};
 
 // runtime of the generated pages: theme, table of contents, widget mounting
 export function start({ widgets }) {
@@ -15,7 +24,8 @@ export function start({ widgets }) {
   const content = () => {
     spy();
     reportError();
-    mountWidgets(widgets);
+    story();
+    mountWidgets({ ...BUILTIN, ...widgets });
   };
   // dev server only: before anything changes the page, so that it can tell what changed
   if (import.meta.hot) liveUpdate(import.meta.hot, { content, widgetSource: (el) => widgetSource.get(el) });
@@ -204,7 +214,7 @@ async function mount(el, registry) {
     body.className = 'tw-widget-body';
     const fallback = el.querySelector('.tw-fallback');
     el.insertBefore(body, fallback);
-    await def.mount(body, params, { fallback });
+    await def.mount(body, params, { fallback, onCue: (fn) => onCue(el, fn) });
     fallback?.remove();
     el.dataset.badge = t('interactive');
     el.classList.add('mounted');

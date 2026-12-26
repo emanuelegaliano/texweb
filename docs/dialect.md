@@ -22,6 +22,7 @@ Run `texweb check` on an existing project to see what is missing before you star
 | floats | `figure`, `table`, `algorithm` (also starred), `\caption` |
 | images | `\includegraphics` with `width`, `height` and `scale` (`0.5\textwidth`, `4cm`, `16mm`, ...); PNG, JPG, SVG and PDF |
 | figures | `tikzpicture`, compiled by LaTeX; `widget` |
+| stories | `\model`, `\video`, `\embed`, `scene`, `\cue`, `\mood`, `\opening`, `\spread`, `\scenebreak`, `\epigraph`, see [stories](stories.md) |
 | tables | `tabular`, `tabular*`, `booktabs` rules, `\hline`, `\multicolumn`, column alignment |
 | boxes | `tcolorbox`/`amsthm`-style environments, see [configuration](configuration.md#boxes) |
 | algorithms | `algorithmic` from `algpseudocode`: `\State`, `\If`, `\ElsIf`, `\Else`, `\For`, `\ForAll`, `\While`, `\Repeat`/`\Until`, `\Loop`, `\Function`, `\Procedure`, `\Require`, `\Ensure`, `\Return`, `\Comment`, `\Call` |

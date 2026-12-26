@@ -63,6 +63,9 @@ function report(result, root) {
   console.log(`  ${pages.length} pages in ${ms} ms${e || w ? ` · ${e} errors, ${w} warnings` : ''}`);
 }
 
+// a model or a video saved again by the program that makes it
+const isMedia = (f) => /\.(glb|gltf|mp4|webm|mov)$/i.test(f);
+
 export async function dev(root, { port = 5180, overrides = {} } = {}) {
   root = path.resolve(root);
   let cfg = await loadConfig(root, overrides);
@@ -70,7 +73,7 @@ export async function dev(root, { port = 5180, overrides = {} } = {}) {
 
   // regenerate when a .tex, a .bib, the configuration or a widget changes
   const watched = (f) => !f.startsWith(cfg.cacheDir) && !f.includes(`${path.sep}node_modules${path.sep}`)
-    && (/\.(tex|bib|sty)$/.test(f) || f.endsWith('texweb.config.js') || f.startsWith(cfg.widgetsDir) || f === cfg.pdfFile);
+    && (/\.(tex|bib|sty)$/.test(f) || (isMedia(f) && !f.startsWith(cfg.outDir)) || f.endsWith('texweb.config.js') || f.startsWith(cfg.widgetsDir) || f === cfg.pdfFile);
   // the generated site is not watched: texweb writes it, and tells the page when it is complete
   const generated = variants(cfg.cacheDir);
   const isGenerated = (f) => generated.some((d) => f === d || f.startsWith(d + path.sep));
@@ -114,7 +117,7 @@ export async function dev(root, { port = 5180, overrides = {} } = {}) {
     let ok = false;
     try {
       if (files.some((f) => f.endsWith('texweb.config.js'))) cfg = await loadConfig(root, overrides);
-      reload ||= files.some((f) => f.startsWith(cfg.widgetsDir));
+      reload ||= files.some((f) => f.startsWith(cfg.widgetsDir) || isMedia(f));
       const before = entry();
       ok = await regen();
       reload ||= entry() !== before;
@@ -156,8 +159,16 @@ export async function build(root, { force = false, overrides = {} } = {}) {
     return;
   }
   const input = Object.fromEntries(fs.readdirSync(cfg.siteDir).filter((f) => f.endsWith('.html')).map((f) => [f.replace(/\.html$/, ''), path.join(cfg.siteDir, f)]));
-  await viteBuild(viteConfig(root, cfg, { cache: 'vite-build', build: { outDir: cfg.outDir, emptyOutDir: true, rollupOptions: { input } } }));
-  // Vite copies only what the pages import: the PDF is only linked
+  await viteBuild(viteConfig(root, cfg, {
+    cache: 'vite-build',
+    // the largest file is the 3D viewer, loaded only by the pages with a model
+    build: { outDir: cfg.outDir, emptyOutDir: true, chunkSizeWarningLimit: 800, rollupOptions: { input } },
+  }));
+  // Vite copies only what the pages import: the PDF is only linked, and models are loaded by JavaScript
+  for (const f of result.assets) {
+    fs.mkdirSync(path.dirname(path.join(cfg.outDir, f)), { recursive: true });
+    fs.copyFileSync(path.join(cfg.siteDir, f), path.join(cfg.outDir, f));
+  }
   if (result.pdf) fs.copyFileSync(path.join(cfg.siteDir, result.pdf), path.join(cfg.outDir, result.pdf));
   console.log(`  site ready in ${path.relative(process.cwd(), cfg.outDir) || cfg.outDir}`);
 }

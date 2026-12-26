@@ -9,7 +9,7 @@
 % The figure is mandatory: when it is missing, LaTeX issues a warning and prints a red box
 % in its place (texweb check and texweb build report it as an error).
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{texweb}[2026/10/28 texweb: interactive figures in the web version]
+\ProvidesPackage{texweb}[2026/12/26 texweb: interactive figures and stories in the web version]
 \RequirePackage{xcolor}
 
 \NewDocumentEnvironment{widget}{m O{} +b}{%
@@ -23,3 +23,53 @@
     \end{center}%
   }{#3}%
 }{}
+
+% ---------------------------------------------------------------------------------------------
+% Stories. On the website models turn, videos play and scenes stay beside the text while it
+% scrolls; the PDF prints their posters and the text, one after the other.
+%
+%   \model[poster=images/lamp]{models/lamp.glb}      a 3D model
+%   \video[poster=images/sea]{media/sea.mp4}         a video
+%   \embed[poster=images/map]{https://...}           a page of another site
+%   \begin{scene}[side=left]{visual} text \end{scene}
+%   \cue{...}  \mood{...}                            website only
+%   \opening{visual}                                 the visual behind the title of a chapter
+%   \spread[caption]{visual}                         a visual as wide as the page
+%   \scenebreak  \epigraph{text}{source}
+\RequirePackage{graphicx}
+\ExplSyntaxOn
+\tl_new:N \l__texweb_poster_tl
+\keys_define:nn { texweb / media } {
+  poster .tl_set:N = \l__texweb_poster_tl,
+  unknown .code:n = { }
+}
+% #1 options, #2 what it is, #3 its address
+\cs_new_protected:Npn \__texweb_media:nnn #1#2#3 {
+  \group_begin:
+  \tl_clear:N \l__texweb_poster_tl
+  \keys_set:nn { texweb / media } { #1 }
+  \tl_if_empty:NTF \l__texweb_poster_tl
+    { \fbox { \parbox { 0.8 \linewidth } { \centering \sffamily \small #2 :~ \texttt { \detokenize {#3} } } } }
+    { \exp_args:No \__texweb_poster:n { \l__texweb_poster_tl } }
+  \group_end:
+}
+\cs_new_protected:Npn \__texweb_poster:n #1
+  { \includegraphics [ width = 0.8 \linewidth, height = 0.45 \textheight, keepaspectratio ] {#1} }
+\NewDocumentCommand \model { O{} m } { \__texweb_media:nnn {#1} { 3D~model } {#2} }
+\NewDocumentCommand \video { O{} m } { \__texweb_media:nnn {#1} { Video } {#2} }
+\NewDocumentCommand \embed { O{} m } { \__texweb_media:nnn {#1} { Web~page } {#2} }
+\ExplSyntaxOff
+
+\NewDocumentEnvironment{scene}{O{} +m}{\par\begin{center}#2\end{center}\par}{\par}
+\NewDocumentCommand\cue{m}{\ignorespaces}
+\NewDocumentCommand\mood{m}{\ignorespaces}
+\NewDocumentCommand\opening{+m}{\begin{center}#1\end{center}}
+\NewDocumentCommand\spread{o +m}{%
+  \begin{center}#2\IfValueT{#1}{\par\smallskip{\small\itshape #1}}\end{center}}
+\NewDocumentCommand\scenebreak{}{\par\bigskip{\centering$\ast\quad\ast\quad\ast$\par}\bigskip}
+% the epigraph package has an \epigraph of its own: with that one loaded, it is kept
+\makeatletter
+\NewDocumentCommand\texweb@epigraph{+m m}{%
+  \begin{flushright}\begin{minipage}{0.6\linewidth}\raggedleft\small\itshape #1\par\smallskip\upshape #2\end{minipage}\end{flushright}}
+\AtBeginDocument{\ifdefined\epigraph\else\def\epigraph{\texweb@epigraph}\fi}
+\makeatother

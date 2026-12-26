@@ -72,6 +72,7 @@ function coerce(spec, value) {
 
 // checks the options written in the .tex against the parameters declared by the widget
 export function validateParams(def, raw, report) {
+  const who = def.label ?? `widget "${def.name}"`;
   const params = {};
   const specs = def.params ?? {};
   const seen = new Set();
@@ -79,17 +80,17 @@ export function validateParams(def, raw, report) {
     const spec = specs[key];
     if (!spec) {
       const guess = closest(key, Object.keys(specs));
-      report(`widget "${def.name}": unknown parameter "${key}"${guess ? ` (did you mean "${guess}"?)` : ''}`);
+      report(`${who}: unknown parameter "${key}"${guess ? ` (did you mean "${guess}"?)` : ''}`);
       continue;
     }
     const [val, err] = coerce(spec, value);
-    if (err) report(`widget "${def.name}", parameter "${key}": ${err}`);
+    if (err) report(`${who}, parameter "${key}": ${err}`);
     else params[key] = val;
     seen.add(key);
   }
   for (const [key, spec] of Object.entries(specs)) {
     if (seen.has(key)) continue;
-    if (spec.required) report(`widget "${def.name}": missing required parameter "${key}"`);
+    if (spec.required) report(`${who}: missing required parameter "${key}"`);
     else if (spec.default !== undefined) params[key] = spec.default;
   }
   return params;

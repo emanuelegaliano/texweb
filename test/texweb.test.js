@@ -9,10 +9,16 @@ import { parseBib } from '../src/bib.js';
 import { Diagnostics } from '../src/diagnostics.js';
 import { Renderer } from '../src/render.js';
 import { detectLang } from '../src/locale.js';
+import { embedUrl } from '../src/media.js';
+import { scenery } from '../src/scenery.js';
 
 // renders a minimal document and returns the pages and the diagnostics
-function render(body, { preamble = '', bib = '', widgets = new Map(), lang = 'en', config = {} } = {}) {
+function render(body, { preamble = '', bib = '', widgets = new Map(), lang = 'en', config = {}, files = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'texweb-'));
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), content);
+  }
   const main = path.join(dir, 'main.tex');
   const src = `\\documentclass{book}\n${preamble}\n\\begin{document}\n${body}\n\\end{document}\n`;
   fs.writeFileSync(main, src);
@@ -338,4 +344,107 @@ test('check and build leave the Vite cache of a running dev server alone', async
     assert.match(fs.readFileSync(path.join(deps, '_metadata.json'), 'utf8'), /"hash":"dev"/, command.name);
   }
   assert.ok(fs.existsSync(path.join(dir, 'dist', 'index.html')));
+});
+
+// ---------------------------------------------------------------------- stories
+const LAMP = { 'models/lamp.glb': 'x', 'images/lamp.png': 'x', 'media/sea.mp4': 'x' };
+const attr = (html, name) => JSON.parse(html.match(new RegExp(`${name}="([^"]*)"`))[1].replace(/&quot;/g, '"'));
+
+test('\\model: a built-in widget with its poster, and a file for JavaScript to load', () => {
+  const { html, diag, r } = render('\\chapter{A}\n\\model[poster=images/lamp, angle=40, at={0,-0.5,1}, alt={A lamp}]{models/lamp.glb}', { files: LAMP });
+  assert.deepEqual(diag.items, []);
+  const params = attr(html, 'data-params');
+  assert.equal(params.src, 'media/models/lamp.glb');
+  assert.equal(params.angle, 40);
+  assert.deepEqual(params.at, [0, -0.5, 1]);
+  assert.match(html, /<img class="tw-img" src="media\/images\/lamp\.png" alt="A lamp">/);
+  assert.deepEqual([...r.assets], ['media/models/lamp.glb']);
+});
+
+test('\\model: a .gltf brings the files it refers to, and a missing one is an error', () => {
+  const gltf = JSON.stringify({ buffers: [{ uri: 'lamp.bin' }], images: [{ uri: 'my%20wood.png' }, { uri: 'data:image/png;base64,AA' }] });
+  const { r, diag } = render('\\model[poster=images/lamp]{models/lamp.gltf}', { files: { ...LAMP, 'models/lamp.gltf': gltf, 'models/lamp.bin': 'x' } });
+  assert.deepEqual([...r.assets], ['media/models/lamp.gltf', 'media/models/lamp.bin']);
+  assert.equal(diag.errors.length, 1);
+  assert.match(diag.errors[0].message, /needs my wood\.png/);
+});
+
+test('models and videos: wrong options, formats and missing files are reported', () => {
+  const { diag } = render('\\model[poster=images/lamp, tlt=3]{models/lamp.glb}\n\n\\model[poster=images/lamp]{models/lamp.obj}\n\n\\video[poster=images/lamp]{media/none.mp4}\n\n\\video{media/sea.mp4}', { files: LAMP });
+  assert.deepEqual(diag.items.map((d) => [d.level, d.line]), [['error', 4], ['error', 6], ['error', 8], ['warning', 10]]);
+  assert.match(diag.items[0].message, /\\model: unknown parameter "tlt" \(did you mean "tilt"\?\)/);
+});
+
+test('\\video: with controls, or ambient', () => {
+  const { html } = render('\\video[poster=images/lamp]{media/sea.mp4}\n\n\\video[ambient, poster=images/lamp]{media/sea.mp4}', { files: LAMP });
+  assert.match(html, /<video class="tw-video" src="media\/media\/sea\.mp4"[^>]* controls>/);
+  assert.match(html, / muted loop data-ambient>/);
+});
+
+test('\\embed: addresses of videos and models become those of their players', () => {
+  assert.equal(embedUrl('https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=30s'), 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?start=30');
+  assert.equal(embedUrl('https://youtu.be/aqz-KE-bpKQ'), 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ');
+  assert.equal(embedUrl('https://vimeo.com/12345'), 'https://player.vimeo.com/video/12345');
+  assert.equal(embedUrl('https://sketchfab.com/3d-models/old-lamp-0123456789abcdef0123456789abcdef'), 'https://sketchfab.com/models/0123456789abcdef0123456789abcdef/embed');
+  assert.equal(embedUrl('http://example.org'), null);
+  assert.equal(embedUrl('javascript:alert(1)'), null);
+  const { html, diag } = render('\\embed[poster=images/lamp, ratio=4:3]{https://example.org/a_b?x=1&y=2#z}', { files: LAMP });
+  assert.deepEqual(diag.items, []);
+  assert.match(html, /src="https:\/\/example\.org\/a_b\?x=1&amp;y=2#z" title="example\.org" style="aspect-ratio:4\/3"/);
+});
+
+test('scenes: visual, side, text, and the cues at the start of their paragraph', () => {
+  const { html, diag } = render(String.raw`\chapter{A}
+\begin{scene}[side=left, mood=night]{\model[poster=images/lamp]{models/lamp.glb}}
+First.
+
+\cue{angle=180, zoom=2}
+
+Second.
+\end{scene}`, { files: LAMP });
+  assert.deepEqual(diag.items, []);
+  assert.match(html, /<section class="tw-scene" data-side="left" data-mood="night"><div class="tw-stage">/);
+  assert.match(html, /<p>First\.<\/p>\n<p><span class="tw-mark" data-cue="[^"]*"><\/span>\s*Second\.<\/p>/);
+  assert.deepEqual(attr(html, 'data-cue'), { angle: 180, zoom: 2, tilt: 12, at: [0, 0, 0] });
+});
+
+test('cues are checked against the visual of their scene', () => {
+  const files = LAMP;
+  const scene = (visual, cue, options) => render(`\\begin{scene}{${visual}}\n\\cue{${cue}} x\n\\end{scene}`, { files, ...options }).diag.errors.map((e) => e.message);
+  assert.deepEqual(scene('\\includegraphics{images/lamp}', 'zoom=2, x=10'), []);
+  assert.match(scene('\\includegraphics{images/lamp}', 'angle=10')[0], /unknown parameter "angle"/);
+  assert.match(scene('\\video[ambient, poster=images/lamp]{media/sea.mp4}', 'zoom=2')[0], /works with a 3D model/);
+  const def = { name: 'w', params: {}, cues: { step: { type: 'integer' } }, mount() {} };
+  assert.deepEqual(scene('\\begin{widget}{w} x \\end{widget}', 'step=2', { widgets: new Map([['w', def]]) }), []);
+  assert.match(scene('\\begin{widget}{w} x \\end{widget}', 'step=a', { widgets: new Map([['w', def]]) })[0], /expected a number/);
+  assert.match(render('\\cue{zoom=2}').diag.errors[0].message, /outside a scene/);
+});
+
+test('moods: of the chapter right after its title, of the text from there on otherwise', () => {
+  const { r, html, diag } = render('\\chapter{A}\n\\mood{dusk}\n\nText.\n\n\\mood{night}\n\nMore.\n\n\\mood{noon}');
+  assert.equal(r.pages.find((p) => p.slug === 'a').mood, 'dusk');
+  assert.match(html, /<p>Text\.<\/p>\n<p><span class="tw-mark" data-mood="night"><\/span>\s*More\.<\/p>/);
+  assert.match(diag.errors[0].message, /unknown mood "noon"/);
+});
+
+test('a mark with no paragraph after it does not leave an empty one, nor move to the next chapter', () => {
+  const { r } = render('\\chapter{A}\n\nText.\n\n\\mood{night}\n\n\\chapter{B}\n\nMore.');
+  const [a, b] = ['a', 'b'].map((s) => r.pages.find((p) => p.slug === s).chunks.join('\n'));
+  assert.match(a, /<p>Text\.<\/p>\n<span class="tw-mark" data-mood="night"><\/span>$/);
+  assert.doesNotMatch(b, /tw-mark/);
+});
+
+test('openings, spreads, scene breaks and epigraphs', () => {
+  const { r, html, diag } = render('\\chapter{A}\\label{a}\n\\opening{\\includegraphics{images/lamp}}\n\\epigraph{Words}{Someone}\n\n\\spread[A \\emph{caption}, \\ref{a}]{\\includegraphics{images/lamp}}\n\n\\scenebreak\n\nText.', { files: LAMP });
+  assert.deepEqual(diag.items, []);
+  assert.match(r.pages.find((p) => p.slug === 'a').opening, /media\/images\/lamp\.png/);
+  assert.match(html, /<blockquote class="tw-epigraph"><p>Words<\/p><footer>Someone<\/footer><\/blockquote>/);
+  assert.match(html, /<figure class="tw-spread">.*<figcaption>A <em>caption<\/em>, <a class="tw-ref"[^>]*>1<\/a><\/figcaption><\/figure>/);
+  assert.match(html, /<hr class="tw-break">\n<p>Text\.<\/p>/);
+});
+
+test('the landscape of a chapter is always the same, and different from the others', () => {
+  assert.equal(scenery('The lamp'), scenery('The lamp'));
+  assert.notEqual(scenery('The lamp'), scenery('The sea'));
+  assert.doesNotMatch(scenery('The lamp'), /NaN|undefined/);
 });

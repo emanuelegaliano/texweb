@@ -6,7 +6,8 @@ import { parseFile, parseString, sourceOf, lineOf, argText, hasArg, envName, isS
 import { IGNORED_MACROS, TRANSPARENT_ENVS, SKIPPED_ENVS, TEXT_SYMBOLS, ACCENTS, ALGO_BLOCKS, ALGO_CLOSERS } from './dialect.js';
 import { readBalanced } from './preamble.js';
 import { highlightCode, listingLanguage } from './highlight.js';
-import { validateParams } from './widget-params.js';
+import { splitKeyval, validateParams } from './widget-params.js';
+import { MODEL, VIDEO, EMBED, SCENE, CUES, MOODS, embedUrl } from './media.js';
 import { closest } from './diagnostics.js';
 import { authorShort, sortKey, formatEntry } from './bib.js';
 import { DEFAULT_BOXES, getLocale } from './locale.js';
@@ -40,13 +41,23 @@ class Flow {
   parbreak() {
     this.flushText();
     const p = this.para.trim();
+    // \cue and \mood on a line of their own mark the paragraph that follows
+    if (p && isMarks(p)) return;
     if (p) this.emit(`<p>${p}</p>`);
     this.para = '';
   }
-  block(h) { this.parbreak(); this.emit(h); }
+  // before a block, or at the end, the marks have no paragraph to go to
+  close() {
+    this.parbreak();
+    if (this.para.trim()) this.emit(this.para.trim());
+    this.para = '';
+  }
+  block(h) { this.close(); this.emit(h); }
   emit(h) { this.parts.push(h); }
-  finish() { this.parbreak(); return this.parts.join('\n'); }
+  finish() { this.close(); return this.parts.join('\n'); }
 }
+
+const isMarks = (html) => /^(?:<span class="tw-mark"[^>]*><\/span>\s*)+$/.test(html);
 
 class InlineFlow extends Flow {
   parbreak() { this.text(' '); }
@@ -88,6 +99,7 @@ export class Renderer {
     this.cites = [];
     this.tikz = new Map();
     this.media = new Map();
+    this.assets = new Set(); // files of the site that only JavaScript asks for
     this.usedWidgets = new Set();
     this.bibPage = null;
     this.ids = 0;
@@ -349,6 +361,25 @@ export class Renderer {
       item: function (n, ctx) { this.diag.error(ctx.file, lineOf(n), '\\item outside a list'); },
       input: function (n, ctx, flow, a) { this.input(argText(a[0]), n, ctx, flow); },
       include: function (n, ctx, flow, a) { this.input(argText(a[0]), n, ctx, flow); },
+
+      model: function (n, ctx, flow, a) { this.model(n, ctx, flow, a); },
+      video: function (n, ctx, flow, a) { this.video(n, ctx, flow, a); },
+      embed: function (n, ctx, flow, a) { this.embed(n, ctx, flow, a); },
+      cue: function (n, ctx, flow, a) { this.cue(n, ctx, flow, a); },
+      mood: function (n, ctx, flow, a) { this.mood(n, ctx, flow, a); },
+      opening: function (n, ctx, flow, a) {
+        flow.parbreak();
+        this.page.opening = this.block(a[0]?.content ?? [], ctx);
+      },
+      // \spread[caption]{visual}: across the whole page
+      spread: function (n, ctx, flow, a) {
+        const caption = hasArg(a[0]) ? `<figcaption>${this.inlineArg(a[0], ctx)}</figcaption>` : '';
+        flow.block(`<figure class="tw-spread">${this.block(a[1]?.content ?? [], ctx)}${caption}</figure>`);
+      },
+      scenebreak: function (n, ctx, flow) { flow.block('<hr class="tw-break">'); },
+      epigraph: function (n, ctx, flow, a) {
+        flow.block(`<blockquote class="tw-epigraph">${this.block(a[0]?.content ?? [], ctx)}<footer>${this.inlineArg(a[1], ctx)}</footer></blockquote>`);
+      },
     };
     return this._handlers;
   }
@@ -359,7 +390,7 @@ export class Renderer {
       this.diag.error(ctx.file, lineOf(n), '\\chapter inside an environment');
       return;
     }
-    flow.parbreak();
+    flow.close();
     const title = this.inlineArg(a[2], ctx);
     const star = isStar(n);
     let number = null;
@@ -383,7 +414,7 @@ export class Renderer {
       this.diag.error(ctx.file, lineOf(n), '\\part inside an environment');
       return;
     }
-    flow.parbreak();
+    flow.close();
     if (!isStar(n)) this.counters.part = (this.counters.part ?? 0) + 1;
     const title = this.inlineArg(a[2], ctx);
     const num = isStar(n) ? null : roman(this.counters.part);
@@ -444,6 +475,7 @@ export class Renderer {
     if (name === 'tabular' || name === 'tabular*') return this.tabular(n, ctx, flow);
     if (this.boxes[name]) return this.box(n, ctx, flow, name, this.boxes[name]);
     if (name === 'widget') return this.widget(n, ctx, flow);
+    if (name === 'scene') return this.scene(n, ctx, flow);
     if (name === 'tikzpicture') { flow.block(this.tikzPH(sourceOf(ctx, n), ctx, n)); return; }
     if (name === 'lstlisting' || name === 'verbatim' || name === 'minted') return this.listing(n, ctx, flow, name);
     if (name === 'algorithmic') return this.algorithmic(n, ctx, flow);
@@ -674,18 +706,25 @@ export class Renderer {
 
   // ------------------------------------------------------------------ figures: images, TikZ, widgets
   includegraphics(n, ctx, a) {
-    let p = argText(a[1]).trim();
+    const src = this.image(argText(a[1]), ctx, n);
+    if (!src) return `<span class="tw-missing">[${this.t.missingImage}: ${esc(argText(a[1]).trim())}]</span>`;
+    const style = sizeStyle(argText(a[0]));
+    return `<img class="tw-img" src="${escAttr(src)}" alt=""${style ? ` style="${style}"` : ''}>`;
+  }
+
+  // the address in the site of an image of the project, or null
+  image(name, ctx, n) {
+    let p = name.trim();
     if (p.startsWith('\\') && this.preamble.macros[p.slice(1)]) p = this.preamble.macros[p.slice(1)].body.trim();
     const abs = ['', '.svg', '.png', '.jpg', '.jpeg', '.pdf'].map((e) => path.resolve(this.root, p + e)).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
     if (!abs) {
       this.diag.error(ctx.file, lineOf(n), `image not found: ${p}`);
-      return `<span class="tw-missing">[${this.t.missingImage}: ${esc(p)}]</span>`;
+      return null;
     }
     const rel = path.relative(this.root, abs).replace(/\\/g, '/');
     const out = rel.endsWith('.pdf') ? rel.replace(/\.pdf$/, '.png') : rel;
     this.media.set(abs, `media/${out}`);
-    const style = sizeStyle(argText(a[0]));
-    return `<img class="tw-img" src="media/${escAttr(out)}" alt=""${style ? ` style="${style}"` : ''}>`;
+    return `media/${out}`;
   }
 
   // \resizebox around a tikzpicture: the whole content becomes one figure, so the definitions
@@ -723,6 +762,119 @@ export class Renderer {
     }
     const fallback = this.block(n.content, ctx);
     flow.block(`<div class="tw-widget" data-widget="${escAttr(name)}" data-params="${escAttr(JSON.stringify(params))}"><div class="tw-fallback">${fallback}</div></div>`);
+  }
+
+  // ------------------------------------------------------------------ stories: models, videos, scenes
+  options(spec, a, ctx, n) {
+    return validateParams(spec, hasArg(a) ? sourceOfArg(ctx, a) : '', (msg) => this.diag.error(ctx.file, lineOf(n), msg));
+  }
+
+  // a model or a video of the project: the file must exist and have one of the given extensions
+  mediaFile(command, a, extensions, ctx, n) {
+    const name = sourceOfArg(ctx, a).trim();
+    const abs = path.resolve(this.root, name);
+    if (!extensions.includes(path.extname(name).toLowerCase())) {
+      this.diag.error(ctx.file, lineOf(n), `${command}: "${name}" is not one of the supported formats (${extensions.join(', ')})`);
+      return null;
+    }
+    if (!fs.existsSync(abs)) { this.diag.error(ctx.file, lineOf(n), `${command}: file not found: ${name}`); return null; }
+    const rel = path.relative(this.root, abs).replace(/\\/g, '/');
+    this.media.set(abs, `media/${rel}`);
+    return { abs, src: `media/${rel}` };
+  }
+
+  // the image shown in the PDF, and on the website until the real thing is ready
+  poster(command, name, ctx, n) {
+    if (name) return this.image(name, ctx, n);
+    this.diag.warn(ctx.file, lineOf(n), `${command} without a poster: the PDF will only say that something is missing (poster=images/...)`);
+    return null;
+  }
+
+  // a 3D model is a widget that texweb brings with it: it loads near the screen, falls back to
+  // the poster and keeps its state across the updates of the dev server, like all the others
+  model(n, ctx, flow, a) {
+    const { poster, ...params } = this.options(MODEL, a[0], ctx, n);
+    const image = this.poster('\\model', poster, ctx, n);
+    const file = this.mediaFile('\\model', a[1], ['.glb', '.gltf'], ctx, n);
+    if (!file) return;
+    this.assets.add(file.src);
+    if (file.abs.endsWith('.gltf')) this.gltfFiles(file, ctx, n);
+    const alt = params.alt || this.t.model;
+    const fallback = image ? `<img class="tw-img" src="${escAttr(image)}" alt="${escAttr(alt)}">` : `<p class="tw-model-wait">${esc(alt)}</p>`;
+    flow.block(`<div class="tw-widget tw-model" data-widget="texweb:model" data-params="${escAttr(JSON.stringify({ ...params, src: file.src }))}"><div class="tw-fallback">${fallback}</div></div>`);
+  }
+
+  // a .gltf keeps its geometry and textures in other files, next to it
+  gltfFiles({ abs, src }, ctx, n) {
+    let json;
+    try { json = JSON.parse(fs.readFileSync(abs, 'utf8')); } catch (e) { this.diag.error(ctx.file, lineOf(n), `\\model: ${path.basename(abs)}: ${e.message}`); return; }
+    for (const { uri } of [...(json.buffers ?? []), ...(json.images ?? [])]) {
+      if (!uri || uri.startsWith('data:')) continue;
+      const name = decodeURIComponent(uri);
+      const file = path.resolve(path.dirname(abs), name);
+      if (!fs.existsSync(file)) { this.diag.error(ctx.file, lineOf(n), `\\model: ${path.basename(abs)} needs ${name}, which is missing`); continue; }
+      const out = path.posix.join(path.posix.dirname(src), name);
+      this.media.set(file, out);
+      this.assets.add(out);
+    }
+  }
+
+  // ambient: a silent loop, like a moving picture; otherwise a video with its controls
+  video(n, ctx, flow, a) {
+    const { poster, alt, ambient, loop } = this.options(VIDEO, a[0], ctx, n);
+    const image = this.poster('\\video', poster, ctx, n);
+    const file = this.mediaFile('\\video', a[1], ['.mp4', '.webm', '.mov'], ctx, n);
+    if (!file) return;
+    const attrs = [
+      image ? `poster="${escAttr(image)}"` : '', alt ? `aria-label="${escAttr(alt)}"` : '',
+      ambient ? 'muted loop data-ambient' : `controls${loop ? ' loop' : ''}`,
+    ].filter(Boolean).join(' ');
+    flow.block(`<video class="tw-video" src="${escAttr(file.src)}" playsinline preload="metadata" ${attrs}></video>`);
+  }
+
+  embed(n, ctx, flow, a) {
+    const { poster, title, ratio } = this.options(EMBED, a[0], ctx, n);
+    this.poster('\\embed', poster, ctx, n);
+    const address = sourceOfArg(ctx, a[1]).trim();
+    const url = embedUrl(address);
+    if (!url) { this.diag.error(ctx.file, lineOf(n), `\\embed: "${address}" is not an https address`); return; }
+    const [w, h] = ratio.split(':').map(Number);
+    if (!(w > 0 && h > 0)) { this.diag.error(ctx.file, lineOf(n), `\\embed: ratio must be like 16:9, got "${ratio}"`); return; }
+    flow.block(`<iframe class="tw-embed" src="${escAttr(url)}" title="${escAttr(title || new URL(url).hostname)}" style="aspect-ratio:${w}/${h}" loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`);
+  }
+
+  // \begin{scene}[side=right]{visual} text \end{scene}: the visual stays beside the text while it scrolls
+  scene(n, ctx, flow) {
+    if (ctx.scene) { this.diag.error(ctx.file, lineOf(n), 'a scene cannot contain another scene'); return; }
+    const [options, visual] = n.args ?? [];
+    const { side, mood } = this.options(SCENE, options, ctx, n);
+    const stage = this.block(visual?.content ?? [], ctx);
+    if (!stage) this.diag.error(ctx.file, lineOf(n), 'scene without a visual: \\begin{scene}[side=right]{\\includegraphics{...}}');
+    const widget = stage.match(/data-widget="([^"]+)"/)?.[1];
+    const kind = widget === 'texweb:model' ? 'model' : widget ? 'widget' : /class="tw-(img|tikz)"|\u0001T/.test(stage) ? 'image' : null;
+    const text = this.block(n.content, { ...ctx, scene: { kind, widget: this.widgets.get(widget) } });
+    flow.block(`<section class="tw-scene" data-side="${side}"${mood ? ` data-mood="${mood}"` : ''}><div class="tw-stage"><div class="tw-stage-in">${stage}</div></div><div class="tw-scene-text">${text}</div></section>`);
+  }
+
+  // \cue{...}: when the reader gets here, the visual of the scene moves to this view
+  cue(n, ctx, flow, a) {
+    const fail = (msg) => this.diag.error(ctx.file, lineOf(n), msg);
+    if (!ctx.scene) return fail('\\cue outside a scene');
+    const { kind, widget } = ctx.scene;
+    if (!kind) return fail('\\cue works with a 3D model, an image or a widget');
+    let view;
+    if (kind !== 'widget') view = this.options(CUES[kind], a[0], ctx, n);
+    else if (widget?.cues) view = this.options({ label: '\\cue', params: widget.cues }, a[0], ctx, n);
+    else view = Object.fromEntries(splitKeyval(sourceOfArg(ctx, a[0])).map(({ key, value }) => [key, value ?? true]));
+    flow.inline(`<span class="tw-mark" data-cue="${escAttr(JSON.stringify(view))}"></span>`);
+  }
+
+  // \mood{night}: from here on. Right after \chapter it is the mood of the whole page
+  mood(n, ctx, flow, a) {
+    const mood = argText(a[0]).trim();
+    if (!MOODS.includes(mood)) { this.diag.error(ctx.file, lineOf(n), `unknown mood "${mood}" (allowed: ${MOODS.join(', ')})`); return; }
+    if (flow instanceof PageFlow && !flow.para.trim() && !flow.buf.trim() && this.page.chunks.length < 2) this.page.mood = mood;
+    else flow.inline(`<span class="tw-mark" data-mood="${mood}"></span>`);
   }
 
   // ------------------------------------------------------------------ final resolution
@@ -770,6 +922,7 @@ export class Renderer {
       const fix = (h) => h.replace(re, (_, t, i) => (t === 'R' ? resolveRef(this.refs[i]) : t === 'C' ? resolveCite(this.cites[i]) : bibHtml));
       page.chunks = page.chunks.map(fix);
       page.footnotes = page.footnotes.map(fix);
+      if (page.opening) page.opening = fix(page.opening);
       page.title = fix(page.title);
     }
   }

@@ -16,6 +16,8 @@ export const MACRO_SIGNATURES = {
   multicolumn: 'm m m', multirow: 'm m m',
   printbibliography: 'o',
   input: 'm', include: 'm',
+  // stories: 3D models, videos, embedded pages, scenes beside the text
+  model: 'o m', video: 'o m', embed: 'o m', cue: 'm', mood: 'm', opening: 'm', spread: 'o m', scenebreak: '', epigraph: 'm m',
   // ignored, but their arguments must be consumed
   vspace: 's m', hspace: 's m', setlength: 'm m', addtolength: 'm m', setcounter: 'm m',
   addcontentsline: 'm m m', renewcommand: 's m o o m', newcommand: 's m o o m', thispagestyle: 'm',
@@ -33,7 +35,7 @@ export const ENV_SIGNATURES = {
   figure: 'o', 'figure*': 'o', table: 'o', 'table*': 'o', algorithm: 'o',
   tabular: 'm', 'tabular*': 'm m', minipage: 'o m', algorithmic: 'o',
   itemize: 'o', enumerate: 'o', description: 'o',
-  widget: 'm o',
+  widget: 'm o', scene: 'o m',
 };
 
 // commands that produce nothing on the web (PDF layout)

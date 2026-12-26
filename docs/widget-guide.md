@@ -88,7 +88,8 @@ export default defineWidget({
 
 - **`name`** must match the folder name.
 - **`params`** declares the accepted options (next section).
-- **`mount(el, params, { fallback })`** draws the widget. `el` is an empty `div`; `params` holds the values from the `.tex`, already converted and with defaults filled in; `fallback` is the element with the static figure, which texweb removes once `mount` returns. `mount` can be `async`.
+- **`mount(el, params, { fallback, onCue })`** draws the widget. `el` is an empty `div`; `params` holds the values from the `.tex`, already converted and with defaults filled in; `fallback` is the element with the static figure, which texweb removes once `mount` returns. `mount` can be `async`.
+- **`onCue(fn)`**: in a [scene](stories.md#scenes), `fn(view)` is called when the reader reaches a `\cue`, with its options, and `fn(null)` back before the first one. Declare them in `cues`, written like `params`, to have them checked at build time.
 
 Two rules:
 

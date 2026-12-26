@@ -14,6 +14,7 @@ export default {
   credits: [                     // lines under the author on the home page (role and url optional)
     { role: 'Supervisor', name: 'Prof. Jane Doe', url: 'https://example.org' },
   ],
+  layout: 'notes',               // 'book' for a story, see stories.md
   widgets: 'widgets',            // folder of the widgets
   outDir: 'dist',                // output of texweb build
   cacheDir: '.texweb',           // cache and working site

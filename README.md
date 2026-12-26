@@ -90,6 +90,7 @@ The PDF still compiles with `latexmk -pdf`, as before.
 
 - [Getting started](docs/getting-started.md)
 - [The widget environment](docs/widget-guide.md): writing widgets, parameters, step animations, a complete tutorial
+- [Stories](docs/stories.md): the book layout, 3D models, videos, embedded pages, scenes beside the text
 - [Configuration](docs/configuration.md)
 - [The dialect](docs/dialect.md): supported LaTeX
 - [How it works](docs/how-it-works.md)

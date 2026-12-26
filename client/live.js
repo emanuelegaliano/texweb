@@ -119,7 +119,9 @@ function findAnchor() {
   const x = box.left + box.width / 3;
   for (let y = Math.max(bar, box.top) + 4; y < Math.min(innerHeight, box.bottom); y += 12) {
     let el = document.elementFromPoint(x, y);
-    if (!el || el === main || !main.contains(el)) continue;
+    // the visual of a scene stays still while the text scrolls: the text is on the other side
+    if (el?.closest('.tw-stage')) el = document.elementFromPoint(box.left + box.width * 0.75, y);
+    if (!el || el === main || !main.contains(el) || el.closest('.tw-stage')) continue;
     // a widget is one block; a formula is a block even though KaTeX is made of inline boxes
     el = el.closest('.tw-widget') ?? el.closest('.katex')?.parentElement ?? el;
     while (el.parentElement !== main && el !== main && isInline(el)) el = el.parentElement;

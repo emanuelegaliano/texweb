@@ -1,0 +1,172 @@
+/* ===================================================== */
+/* BOOK LAYOUT: layout: 'book' in texweb.config.js       */
+/* A single column that moves aside when a scene has     */
+/* something to show, chapter openings, and colors that  */
+/* follow the hour of the story.                         */
+/* ===================================================== */
+
+/* The palette of a mood. Registered as colors, so that the browser can fade each one into the next:
+   everything written with them (text, hills, borders) changes together */
+@property --m-bg { syntax: '<color>'; inherits: true; initial-value: #eef1e4; }
+@property --m-ink { syntax: '<color>'; inherits: true; initial-value: #1d2b27; }
+@property --m-soft { syntax: '<color>'; inherits: true; initial-value: #50625b; }
+@property --m-accent { syntax: '<color>'; inherits: true; initial-value: #14594a; }
+@property --m-title { syntax: '<color>'; inherits: true; initial-value: #0f4438; }
+@property --sky-1 { syntax: '<color>'; inherits: true; initial-value: #9fd3cf; }
+@property --sky-2 { syntax: '<color>'; inherits: true; initial-value: #f6efc3; }
+@property --sun { syntax: '<color>'; inherits: true; initial-value: #ffd45e; }
+@property --ridge-1 { syntax: '<color>'; inherits: true; initial-value: #a9d0b4; }
+@property --ridge-2 { syntax: '<color>'; inherits: true; initial-value: #74b096; }
+@property --ridge-3 { syntax: '<color>'; inherits: true; initial-value: #3e8872; }
+@property --ridge-4 { syntax: '<color>'; inherits: true; initial-value: #1b5f50; }
+
+.tw-book body {
+  --bg: var(--m-bg); --ink: var(--m-ink); --ink-soft: var(--m-soft); --accent: var(--m-accent); --accent-soft: var(--m-accent);
+  --surface: color-mix(in oklab, var(--m-bg) 90%, var(--m-ink)); --rule: color-mix(in oklab, var(--m-ink) 22%, var(--m-bg));
+  --fig: var(--m-soft); --tikz-filter: none;
+  /* the nearest hill is the paper itself: the page starts where the landscape ends */
+  --ridge-5: var(--m-bg);
+  --col: min(35rem, 42vw);
+  font-size: 1.26rem; line-height: 1.62;
+  transition: --m-bg 1.4s, --m-ink 1.4s, --m-soft 1.4s, --m-accent 1.4s, --m-title 1.4s, --sky-1 1.4s, --sky-2 1.4s, --sun 1.4s,
+    --ridge-1 1.4s, --ridge-2 1.4s, --ridge-3 1.4s, --ridge-4 1.4s;
+}
+/* each mood by day and in the dark theme; the night is dark in both */
+.tw-book body[data-mood="day"] {
+  --m-bg: light-dark(#eef1e4, #16211d); --m-ink: light-dark(#1d2b27, #dde5d6); --m-soft: light-dark(#50625b, #9db0a4);
+  --m-accent: light-dark(#14594a, #8fd0b0); --m-title: light-dark(#0f4438, #e6f0dc);
+  --sky-1: light-dark(#9fd3cf, #1d4a4c); --sky-2: light-dark(#f6efc3, #7f9f7a); --sun: light-dark(#ffd45e, #f2dc92);
+  --ridge-1: light-dark(#a9d0b4, #4c7a68); --ridge-2: light-dark(#74b096, #37614f); --ridge-3: light-dark(#3e8872, #27493d); --ridge-4: light-dark(#1b5f50, #1c342c);
+}
+.tw-book body[data-mood="dusk"] {
+  --m-bg: light-dark(#fbe3c8, #27182a); --m-ink: light-dark(#38203a, #f3dfd0); --m-soft: light-dark(#7a5262, #c09aa4);
+  --m-accent: light-dark(#9a2f4f, #ff9f70); --m-title: light-dark(#4a1d43, #ffe7cd);
+  --sky-1: light-dark(#ef8354, #4a2350); --sky-2: light-dark(#ffd58a, #e0784f); --sun: light-dark(#fff1c2, #ffc878);
+  --ridge-1: light-dark(#e08a63, #a34c57); --ridge-2: light-dark(#bb5b62, #7b3857); --ridge-3: light-dark(#853f63, #572a4c); --ridge-4: light-dark(#562c54, #3b1f3b);
+}
+.tw-book body[data-mood="night"] {
+  color-scheme: dark;
+  --m-bg: #10212b; --m-ink: #dce8e2; --m-soft: #8fabb0; --m-accent: #f4c66a; --m-title: #f3ecd0;
+  --sky-1: #0b1b2e; --sky-2: #2f6a75; --sun: #f1ead0;
+  --ridge-1: #2b5c69; --ridge-2: #214a58; --ridge-3: #193a48; --ridge-4: #142d39;
+}
+
+/* ------------------------------------------------------------------ page */
+.tw-book .tw-layout { display: block; max-width: none; padding: 0; }
+.tw-book .tw-main { max-width: none; padding: 0 0 6rem; overflow-x: clip; }
+.tw-book .tw-main > * { width: var(--col); margin-left: auto; margin-right: auto; }
+.tw-book .tw-main > :is(.tw-opening, .tw-spread, .tw-scene) { width: 100%; }
+.tw-book .tw-main > .tw-diag { margin-top: 5rem; }
+
+/* novels: paragraphs are told apart by the indent, not by a gap */
+.tw-book .tw-main p { margin-top: 0; margin-bottom: 0; text-indent: 1.5em; text-wrap: pretty; }
+.tw-book :is(h2, h3, h4, .tw-break, .tw-epigraph, .tw-spread, .tw-scene, #tw-text) + p,
+.tw-book .tw-scene-text > p:first-child, .tw-book :is(blockquote, figcaption, li, .tw-chapter-head, .tw-group, .tw-diag) p { text-indent: 0; }
+.tw-book #tw-text + p::first-letter, .tw-book #tw-text + .tw-scene .tw-scene-text > p:first-child::first-letter {
+  font-family: 'Federo', var(--font-serif); float: left; font-size: 5.3em; line-height: 0.7; padding: 0.07em 0.07em 0 0; color: var(--accent);
+}
+.tw-book :is(h2, h3) { font-family: 'Federo', var(--font-serif); font-weight: 400; text-wrap: balance; }
+.tw-book h2 { font-size: 2rem; margin: 4rem auto 1.2rem; }
+.tw-book .tw-code, .tw-book .tw-box, .tw-book .tw-float { font-size: 0.92em; margin-top: 1.4rem; margin-bottom: 1.4rem; }
+.tw-book .tw-code { font-size: 0.86rem; border: 0; }
+
+/* a \cue begins a new beat: the reader has the time to see the visual move before reading on */
+.tw-book .tw-scene-text > p:has(> .tw-mark[data-cue]:first-child):not(:first-child) { margin-top: 34vh; text-indent: 0; }
+
+/* the end of a passage: a sun on the horizon */
+.tw-book .tw-main > .tw-break, .tw-book .tw-break {
+  width: 7rem; height: 1.1rem; margin: 3rem auto; border: 0; border-bottom: 1.5px solid var(--accent);
+  background: radial-gradient(circle at 50% 100%, var(--accent) 0.72rem, transparent 0.76rem);
+}
+.tw-book .tw-main > .tw-epigraph { padding: 0; margin-top: 1rem; margin-bottom: 3rem; text-align: right; color: var(--ink-soft); }
+
+/* ------------------------------------------------------------------ openings */
+.tw-opening { position: relative; z-index: 3; height: 92vh; height: round(92svh, 1px); min-height: 30rem; overflow: hidden; background: var(--bg); }
+.tw-opening-cover { height: 100vh; height: 100svh; }
+.tw-art, .tw-art > *, .tw-art > p > * { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; max-width: none; object-fit: cover; }
+.tw-layer { transform: translateY(calc(var(--scroll, 0px) * var(--depth))); }
+.tw-rotor { animation: tw-turn var(--turn, 18s) linear infinite; }
+@keyframes tw-turn { to { transform: rotate(360deg); } }
+.tw-opening .tw-chapter-head { position: absolute; top: 15%; left: clamp(1.25rem, 7vw, 8rem); right: 1.25rem; margin: 0; }
+.tw-opening h1 {
+  font-family: 'Federo', var(--font-serif); font-weight: 400; color: var(--m-title);
+  font-size: clamp(3.1rem, 8.6vw, 8.2rem); line-height: 0.98; max-width: 11ch; text-wrap: balance; letter-spacing: -0.01em;
+}
+.tw-opening .tw-chapter-num { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--m-title); text-indent: 0; }
+.tw-opening .tw-author { color: var(--m-title); font-size: 1.25rem; margin-top: 1.2rem; }
+.tw-opening::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--bg); }
+.tw-begin {
+  position: absolute; left: 50%; bottom: 1.6rem; width: 2.4rem; height: 2.4rem; margin-left: -1.2rem;
+}
+.tw-begin::before {
+  content: ''; position: absolute; inset: 0.55rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-0.3rem) rotate(45deg);
+}
+#tw-text { display: block; height: 3.5rem; }
+
+/* ------------------------------------------------------------------ scenes, side by side */
+@media (min-width: 900px) {
+  /* the whole column moves, also the text before and after the scene: it is the page that makes room */
+  .tw-book .tw-main > :not(.tw-opening, .tw-spread, .tw-scene), .tw-book .tw-scene-text { transition: transform 1.1s cubic-bezier(0.5, 0, 0.15, 1); }
+  .tw-book .tw-main[data-scene="right"] > :not(.tw-opening, .tw-spread, .tw-scene), .tw-book .tw-main[data-scene="right"] .tw-scene-text { transform: translateX(-24vw); }
+  .tw-book .tw-main[data-scene="left"] > :not(.tw-opening, .tw-spread, .tw-scene), .tw-book .tw-main[data-scene="left"] .tw-scene-text { transform: translateX(24vw); }
+
+  .tw-book .tw-scene { margin: 0; }
+  .tw-book .tw-scene-text { width: var(--col); margin: 0 auto; padding: 1.6rem 0; min-height: 70vh; }
+  /* the visual is there from before the text of the scene, to a little after its end */
+  .tw-book .tw-stage { position: absolute; top: -58vh; bottom: -32vh; width: 52vw; height: auto; z-index: 0; background: none; pointer-events: none; }
+  .tw-book .tw-scene[data-side="right"] .tw-stage { right: 0; }
+  .tw-book .tw-scene[data-side="left"] .tw-stage { left: 0; }
+  .tw-book .tw-stage-in { position: sticky; top: 0; height: 100vh; }
+  .tw-js.tw-book .tw-stage-in { opacity: 0; transform: translateX(9vw); transition: opacity 0.7s, transform 1.1s cubic-bezier(0.2, 0.6, 0.2, 1); }
+  .tw-js.tw-book .tw-scene[data-side="left"] .tw-stage-in { transform: translateX(-9vw); }
+  .tw-js.tw-book .tw-scene.active .tw-stage-in { opacity: 1; transform: none; pointer-events: auto; }
+  .tw-book .tw-scene:not(.active) .tw-stage :is(canvas, iframe, video) { visibility: hidden; transition: visibility 0s 0.7s; }
+  /* pictures fill their half of the page and fade into the paper towards the text */
+  .tw-book .tw-stage p > .tw-img, .tw-book .tw-stage-in > .tw-video { height: 100vh; max-height: none; object-fit: cover; }
+  .tw-book .tw-scene[data-side="right"] .tw-stage-in:has(> p > .tw-img, > .tw-video) { mask-image: linear-gradient(to right, transparent, #000 16%); }
+  .tw-book .tw-scene[data-side="left"] .tw-stage-in:has(> p > .tw-img, > .tw-video) { mask-image: linear-gradient(to left, transparent, #000 16%); }
+  .tw-book .tw-scene[data-side="right"] .tw-model canvas { mask-image: linear-gradient(to right, transparent, #000 9%); }
+  .tw-book .tw-scene[data-side="left"] .tw-model canvas { mask-image: linear-gradient(to left, transparent, #000 9%); }
+  .tw-book .tw-stage-in > :is(.tw-embed, .tw-tikz, .tw-float) { width: 86%; }
+}
+@media (max-width: 899.98px) {
+  .tw-book body { --col: calc(100vw - 2.5rem); font-size: 1.14rem; }
+  .tw-book .tw-scene { margin: 1.5rem 0; }
+  .tw-book .tw-stage { top: 0; height: 46vh; height: 46svh; }
+  .tw-book .tw-stage::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 1.6rem; background: linear-gradient(var(--bg), transparent); }
+  .tw-book .tw-stage p > .tw-img, .tw-book .tw-stage-in > .tw-video { object-fit: cover; }
+  .tw-book .tw-scene-text { width: var(--col); margin: 0 auto; padding: 1.6rem 0 30vh; }
+}
+
+/* across both pages */
+.tw-book .tw-main > .tw-spread { position: relative; z-index: 3; margin: 4rem 0; background: var(--bg); }
+.tw-spread p { text-indent: 0 !important; }
+.tw-book .tw-spread :is(.tw-img, .tw-video) { max-height: 92vh; object-fit: cover; }
+.tw-book .tw-spread .tw-embed { width: min(100% - 2.5rem, 62rem); margin: 0 auto; }
+.tw-book .tw-spread figcaption { width: var(--col); margin: 0.9rem auto 0; font-size: 1rem; }
+
+/* footnotes open under their line: the margin belongs to the scenes */
+.tw-book .tw-sidenote { display: none; float: none; width: auto; margin: 0.4rem 0 0.6rem; }
+.tw-book .tw-sidenote.open { display: block; float: none; width: auto; margin: 0.4rem 0 0.8rem; padding: 0.4rem 0.8rem; }
+
+/* ------------------------------------------------------------------ top bar, contents, pager */
+.tw-book .tw-topbar { position: fixed; left: 0; right: 0; border: 0; background: none; backdrop-filter: none; transition: transform 0.35s, opacity 0.35s; }
+.tw-book.tw-reading:not(.tw-nav-open) .tw-topbar { transform: translateY(-110%); opacity: 0; }
+.tw-book .tw-topbar:focus-within { transform: none !important; opacity: 1 !important; }
+.tw-book .tw-brand { display: none; }
+.tw-book .tw-menu { display: inline-flex; margin: 0; }
+.tw-book :is(.tw-menu, .tw-theme, .tw-pdf, .tw-report) { background: var(--bg); border: 0; border-radius: 999px; color: var(--ink); }
+/* the contents are a panel at every width */
+.tw-book .tw-nav {
+  display: block; position: fixed; z-index: 16; top: 0; bottom: 0; left: 0; width: min(21rem, 88vw); max-height: none; overflow: auto;
+  padding: 4.5rem 1.2rem 2.5rem; background: var(--bg); border: 0; box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.25);
+  transform: translateX(-105%); visibility: hidden; transition: transform 0.3s ease, visibility 0s 0.3s;
+}
+.tw-book.tw-nav-open .tw-nav { transform: none; visibility: visible; transition: transform 0.3s ease; }
+.tw-book.tw-nav-open .tw-topbar { z-index: 17; }
+.tw-book .tw-nav, .tw-book .tw-index { font-family: var(--font-serif); font-size: 1.1rem; }
+.tw-book .tw-index { margin-top: 2rem; font-size: 1.4rem; }
+.tw-book .tw-index a { padding: 0.9rem 0; }
+.tw-book .tw-pager { margin-top: 5rem; border: 0; font-family: 'Federo', var(--font-serif); font-size: 1.4rem; }
+
+@media (prefers-reduced-motion: reduce) { .tw-rotor { animation: none; } }

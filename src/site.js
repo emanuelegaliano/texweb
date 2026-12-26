@@ -7,6 +7,7 @@ import { loadBib } from './bib.js';
 import { Renderer, esc, escAttr } from './render.js';
 import { compileTikz, pdfToPng, embedImages } from './tikz.js';
 import { detectLang, getLocale } from './locale.js';
+import { scenery } from './scenery.js';
 
 export const FRAMEWORK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -147,11 +148,14 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     if (src.endsWith('.pdf')) {
       if (!(await pdfToPng(src, dest))) diag.error(src, 0, 'PDF -> PNG conversion failed (Ghostscript is required)');
-    } else fs.copyFileSync(src, dest);
+    } else copyChanged(src, dest);
   }
 
   const fixTikz = (h) => h.replace(/\u0001T([0-9a-f]+)\u0001/g, (_, hash) => tikzHtml.get(hash) ?? '');
-  for (const p of r.pages) p.chunks = p.chunks.map(fixTikz);
+  for (const p of r.pages) {
+    p.chunks = p.chunks.map(fixTikz);
+    if (p.opening) p.opening = fixTikz(p.opening);
+  }
 
   // the PDF, if it exists, is copied into the site and linked from the top bar
   let pdf = null;
@@ -179,7 +183,9 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
     author: preamble.meta.author ?? cfg.author,
     colors: preamble.colors, theme: cfg.theme ?? {}, lang, t,
     repo: githubRepo(root, cfg),
+    book: cfg.layout === 'book',
   };
+  if (!LAYOUTS.includes(cfg.layout ?? 'notes')) diag.warn(path.join(root, 'texweb.config.js'), 0, `unknown layout "${cfg.layout}" (known: ${LAYOUTS.join(', ')})`);
   for (const key of Object.keys(site.theme.dark ?? {})) {
     if (!DARK_KEYS.includes(key)) diag.warn(path.join(root, 'texweb.config.js'), 0, `theme.dark: unknown color "${key}" (known: ${DARK_KEYS.join(', ')})`);
   }
@@ -194,7 +200,14 @@ export async function generate(root, cfg, vite, { dev = false, check = false } =
   for (const f of fs.readdirSync(cfg.siteDir)) if (f.endsWith('.html') && !written.has(f)) fs.rmSync(path.join(cfg.siteDir, f));
 
   writeEntry(cfg, widgets);
-  return { diag, pages: visible, ms: Date.now() - t0, widgets, pdf };
+  return { diag, pages: visible, ms: Date.now() - t0, widgets, pdf, assets: [...r.assets] };
+}
+
+// videos and models are large: they are copied only when they change
+function copyChanged(src, dest) {
+  const a = fs.statSync(src), b = fs.existsSync(dest) ? fs.statSync(dest) : null;
+  if (b && b.size === a.size && b.mtimeMs >= a.mtimeMs) return;
+  fs.copyFileSync(src, dest);
 }
 
 function writeEntry(cfg, widgets) {
@@ -216,6 +229,8 @@ function writeEntry(cfg, widgets) {
 }
 
 // ---------------------------------------------------------------------- template
+// notes: a column with the table of contents beside it; book: a story, with openings and moods
+export const LAYOUTS = ['notes', 'book'];
 const THEME_KEYS = { accent: 'Accent', obs: 'ObsColor', fig: 'FigColor', lemma: 'LemmaColor', ex: 'ExColor' };
 // the colors of the dark palette that theme.dark in texweb.config.js can change
 export const DARK_KEYS = ['bg', 'surface', 'ink', 'ink-soft', 'rule', 'accent', 'accent-soft', 'obs', 'fig', 'lemma', 'ex', 'hot', 'blue', 'c1', 'c2', 'c3', 'c4', 'c5'];
@@ -331,13 +346,20 @@ function reportButton(page, site) {
     + `<span aria-hidden="true">⚑</span> <span class="tw-report-label">${esc(t.reportError)}</span></a>`;
 }
 
+// book layout: the title of a chapter over a landscape, or over the visual given with \opening
+function opening(page, head, t) {
+  const art = page.opening ?? scenery(page.title.replace(/<[^>]*>/g, ''));
+  return `<div class="tw-opening${page.kind === 'index' ? ' tw-opening-cover' : ''}" data-page-mood="${page.mood ?? 'day'}"><div class="tw-art">${art}</div>${head}<a class="tw-begin" href="#tw-text" aria-label="${esc(t.begin)}"></a></div><span id="tw-text"></span>`;
+}
+
 function pageHtml(page, { site, pages, diag }) {
   const { t } = site;
   const idx = pages.indexOf(page);
   const prev = idx > 0 ? pages[idx - 1] : null;
   const next = idx >= 0 && idx < pages.length - 1 ? pages[idx + 1] : null;
   const plain = (s) => s.replace(/<[^>]*>/g, '');
-  let main = page.chunks.join('\n');
+  const [head = '', ...text] = page.chunks;
+  let main = site.book && page.kind !== 'index' ? [opening(page, head, t), ...text].join('\n') : page.chunks.join('\n');
   if (page.kind === 'index') {
     let part = null;
     const list = pages.map((p) => {
@@ -346,7 +368,8 @@ function pageHtml(page, { site, pages, diag }) {
       if (p.part && p.part !== part) { part = p.part; head = partHeading(part, t, 'tw-index-part'); }
       return `${head}<li${p.part ? ' class="in-part"' : ''}><a href="${p.slug}.html">${p.number ? `<span class="tw-nav-num">${p.number}</span>` : ''}<span class="tw-nav-title">${plain(p.title)}</span></a></li>`;
     }).join('');
-    main = `<header class="tw-chapter-head tw-cover"><h1>${esc(site.title)}</h1>${site.author ? `<p class="tw-author">${esc(site.author)}</p>` : ''}${credits(site.credits)}${site.logos?.length ? `<div class="tw-cover-logos">${site.logos.map((l) => `<img src="${escAttr(encodeURI(l))}" alt="">`).join('')}</div>` : ''}</header>${main}<ol class="tw-index">${list}</ol>`;
+    const cover = `<header class="tw-chapter-head tw-cover"><h1>${esc(site.title)}</h1>${site.author ? `<p class="tw-author">${esc(site.author)}</p>` : ''}${credits(site.credits)}${site.logos?.length ? `<div class="tw-cover-logos">${site.logos.map((l) => `<img src="${escAttr(encodeURI(l))}" alt="">`).join('')}</div>` : ''}</header>`;
+    main = `${site.book ? opening(page, cover, t) : cover}${main}<ol class="tw-index">${list}</ol>`;
   }
   const notes = page.footnotes.length
     ? `<section class="tw-footnotes"><ol>${page.footnotes.map((f, i) => `<li id="fn-${i + 1}">${f} <a href="#fnref-${i + 1}" aria-label="${esc(t.backToText)}">↩</a></li>`).join('')}</ol></section>`
@@ -354,7 +377,7 @@ function pageHtml(page, { site, pages, diag }) {
   const pager = page.kind === 'index' ? '' : `<nav class="tw-pager">${prev ? `<a class="prev" href="${prev.slug}.html">← ${plain(prev.title)}</a>` : '<span></span>'}${next ? `<a class="next" href="${next.slug}.html">${plain(next.title)} →</a>` : ''}</nav>`;
   const title = page.kind === 'index' ? site.title : `${plain(page.title)} · ${site.title}`;
   return `<!doctype html>
-<html lang="${site.lang}">
+<html lang="${site.lang}"${site.book ? ' class="tw-book"' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -362,7 +385,7 @@ function pageHtml(page, { site, pages, diag }) {
 <style id="tw-palette">${themeCss(site)}</style>
 <script>try{var m=localStorage.getItem('texweb-theme-mode');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}</script>
 </head>
-<body>
+<body${site.book ? ` data-mood="${page.mood ?? 'day'}"` : ''}>
 <header class="tw-topbar"><div class="tw-start">${menuButton(t)}<a class="tw-brand" href="index.html">${esc(site.title)}</a></div><div class="tw-actions">${pdfButton(site)}${reportButton(page, site)}<button class="tw-theme" type="button" aria-label="${esc(t.toggleTheme)}" title="${esc(t.toggleTheme)}">◐</button></div></header>
 <div class="tw-layout">
 <nav class="tw-nav" id="tw-nav" aria-label="${esc(t.contents)}">${nav(page, pages, t)}</nav>
