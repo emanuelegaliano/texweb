@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "storybook-example",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["bin/texweb.js", "dev", "../storybook-example", "--port", "5190"],
+      "port": 5190
+    }
+  ]
+}
