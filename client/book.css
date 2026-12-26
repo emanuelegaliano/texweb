@@ -6,12 +6,16 @@
 /* ===================================================== */
 
 /* The palette of a mood. Registered as colors, so that the browser can fade each one into the next:
-   everything written with them (text, hills, borders) changes together */
+   everything written with them (text, hills, borders) changes together. Each step of that fade draws
+   the text again, so there are only a few; the background, which would show them, has a fade of its
+   own (.tw-backdrop) that the graphics card does alone */
 @property --m-bg { syntax: '<color>'; inherits: true; initial-value: #eef1e4; }
 @property --m-ink { syntax: '<color>'; inherits: true; initial-value: #1d2b27; }
 @property --m-soft { syntax: '<color>'; inherits: true; initial-value: #50625b; }
 @property --m-accent { syntax: '<color>'; inherits: true; initial-value: #14594a; }
 @property --m-title { syntax: '<color>'; inherits: true; initial-value: #0f4438; }
+@property --day-bg { syntax: '<color>'; inherits: true; initial-value: #eef1e4; }
+@property --dusk-bg { syntax: '<color>'; inherits: true; initial-value: #fbe3c8; }
 @property --sky-1 { syntax: '<color>'; inherits: true; initial-value: #9fd3cf; }
 @property --sky-2 { syntax: '<color>'; inherits: true; initial-value: #f6efc3; }
 @property --sun { syntax: '<color>'; inherits: true; initial-value: #ffd45e; }
@@ -20,7 +24,15 @@
 @property --ridge-3 { syntax: '<color>'; inherits: true; initial-value: #3e8872; }
 @property --ridge-4 { syntax: '<color>'; inherits: true; initial-value: #1b5f50; }
 
+/* read here, on the root, where the night does not change the color scheme */
+.tw-book { --day-bg: light-dark(#eef1e4, #16211d); --dusk-bg: light-dark(#fbe3c8, #27182a); --night-bg: #10212b; background: var(--day-bg); }
+.tw-backdrop, .tw-backdrop i { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.tw-backdrop i { opacity: 0; transition: opacity 1.2s ease; will-change: opacity; background: var(--dusk-bg); }
+.tw-backdrop i + i { background: var(--night-bg); }
+body[data-mood="dusk"] .tw-backdrop i:first-child, body[data-mood="night"] .tw-backdrop i + i { opacity: 1; }
+
 .tw-book body {
+  background: none;
   --bg: var(--m-bg); --ink: var(--m-ink); --ink-soft: var(--m-soft); --accent: var(--m-accent); --accent-soft: var(--m-accent);
   --surface: color-mix(in oklab, var(--m-bg) 90%, var(--m-ink)); --rule: color-mix(in oklab, var(--m-ink) 22%, var(--m-bg));
   --fig: var(--m-soft); --tikz-filter: none;
@@ -28,25 +40,24 @@
   --ridge-5: var(--m-bg);
   --col: min(35rem, 42vw);
   font-size: 1.26rem; line-height: 1.62;
-  transition: --m-bg 1.4s, --m-ink 1.4s, --m-soft 1.4s, --m-accent 1.4s, --m-title 1.4s, --sky-1 1.4s, --sky-2 1.4s, --sun 1.4s,
-    --ridge-1 1.4s, --ridge-2 1.4s, --ridge-3 1.4s, --ridge-4 1.4s;
+  transition: 1.2s steps(12); transition-property: --m-bg, --m-ink, --m-soft, --m-accent, --m-title, --sky-1, --sky-2, --sun, --ridge-1, --ridge-2, --ridge-3, --ridge-4;
 }
 /* each mood by day and in the dark theme; the night is dark in both */
 .tw-book body[data-mood="day"] {
-  --m-bg: light-dark(#eef1e4, #16211d); --m-ink: light-dark(#1d2b27, #dde5d6); --m-soft: light-dark(#50625b, #9db0a4);
+  --m-bg: var(--day-bg); --m-ink: light-dark(#1d2b27, #dde5d6); --m-soft: light-dark(#50625b, #9db0a4);
   --m-accent: light-dark(#14594a, #8fd0b0); --m-title: light-dark(#0f4438, #e6f0dc);
   --sky-1: light-dark(#9fd3cf, #1d4a4c); --sky-2: light-dark(#f6efc3, #7f9f7a); --sun: light-dark(#ffd45e, #f2dc92);
   --ridge-1: light-dark(#a9d0b4, #4c7a68); --ridge-2: light-dark(#74b096, #37614f); --ridge-3: light-dark(#3e8872, #27493d); --ridge-4: light-dark(#1b5f50, #1c342c);
 }
 .tw-book body[data-mood="dusk"] {
-  --m-bg: light-dark(#fbe3c8, #27182a); --m-ink: light-dark(#38203a, #f3dfd0); --m-soft: light-dark(#7a5262, #c09aa4);
+  --m-bg: var(--dusk-bg); --m-ink: light-dark(#38203a, #f3dfd0); --m-soft: light-dark(#7a5262, #c09aa4);
   --m-accent: light-dark(#9a2f4f, #ff9f70); --m-title: light-dark(#4a1d43, #ffe7cd);
   --sky-1: light-dark(#ef8354, #4a2350); --sky-2: light-dark(#ffd58a, #e0784f); --sun: light-dark(#fff1c2, #ffc878);
   --ridge-1: light-dark(#e08a63, #a34c57); --ridge-2: light-dark(#bb5b62, #7b3857); --ridge-3: light-dark(#853f63, #572a4c); --ridge-4: light-dark(#562c54, #3b1f3b);
 }
 .tw-book body[data-mood="night"] {
   color-scheme: dark;
-  --m-bg: #10212b; --m-ink: #dce8e2; --m-soft: #8fabb0; --m-accent: #f4c66a; --m-title: #f3ecd0;
+  --m-bg: var(--night-bg); --m-ink: #dce8e2; --m-soft: #8fabb0; --m-accent: #f4c66a; --m-title: #f3ecd0;
   --sky-1: #0b1b2e; --sky-2: #2f6a75; --sun: #f1ead0;
   --ridge-1: #2b5c69; --ridge-2: #214a58; --ridge-3: #193a48; --ridge-4: #142d39;
 }
@@ -60,9 +71,9 @@
 
 /* novels: paragraphs are told apart by the indent, not by a gap */
 .tw-book .tw-main p { margin-top: 0; margin-bottom: 0; text-indent: 1.5em; text-wrap: pretty; }
-.tw-book :is(h2, h3, h4, .tw-break, .tw-epigraph, .tw-spread, .tw-scene, #tw-text) + p,
+.tw-book :is(h2, h3, h4, .tw-break, .tw-epigraph) + p, .tw-book .tw-column > p:first-child,
 .tw-book .tw-scene-text > p:first-child, .tw-book :is(blockquote, figcaption, li, .tw-chapter-head, .tw-group, .tw-diag) p { text-indent: 0; }
-.tw-book #tw-text + p::first-letter, .tw-book #tw-text + .tw-scene .tw-scene-text > p:first-child::first-letter {
+.tw-book #tw-text + .tw-column > p:first-child::first-letter, .tw-book #tw-text + .tw-scene .tw-scene-text > p:first-child::first-letter {
   font-family: 'Federo', var(--font-serif); float: left; font-size: 5.3em; line-height: 0.7; padding: 0.07em 0.07em 0 0; color: var(--accent);
 }
 .tw-book :is(h2, h3) { font-family: 'Federo', var(--font-serif); font-weight: 400; text-wrap: balance; }
@@ -74,18 +85,31 @@
 .tw-book .tw-scene-text > p:has(> .tw-mark[data-cue]:first-child):not(:first-child) { margin-top: 34vh; text-indent: 0; }
 
 /* the end of a passage: a sun on the horizon */
-.tw-book .tw-main > .tw-break, .tw-book .tw-break {
+.tw-book .tw-break {
   width: 7rem; height: 1.1rem; margin: 3rem auto; border: 0; border-bottom: 1.5px solid var(--accent);
   background: radial-gradient(circle at 50% 100%, var(--accent) 0.72rem, transparent 0.76rem);
 }
-.tw-book .tw-main > .tw-epigraph { padding: 0; margin-top: 1rem; margin-bottom: 3rem; text-align: right; color: var(--ink-soft); }
+.tw-book .tw-epigraph { padding: 0; margin-top: 1rem; margin-bottom: 3rem; text-align: right; color: var(--ink-soft); }
 
 /* ------------------------------------------------------------------ openings */
 .tw-opening { position: relative; z-index: 3; height: 92vh; height: round(92svh, 1px); min-height: 30rem; overflow: hidden; background: var(--bg); }
 .tw-opening-cover { height: 100vh; height: 100svh; }
 .tw-art, .tw-art > *, .tw-art > p > * { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; max-width: none; object-fit: cover; }
-.tw-layer { transform: translateY(calc(var(--scroll, 0px) * var(--depth))); }
-.tw-rotor { animation: tw-turn var(--turn, 18s) linear infinite; }
+/* the landscape covers the opening, like object-fit: cover, from the bottom. The hills far away go down
+   more slowly than the page: the browser moves them together with the scroll, without JavaScript */
+.tw-art { container-type: size; }
+.tw-art > .tw-scenery { inset: auto auto 0 50%; width: max(100cqw, 177.78cqh); height: auto; aspect-ratio: 16 / 9; margin-left: calc(max(100cqw, 177.78cqh) / -2); }
+.tw-art:has(> .tw-scenery) { background: linear-gradient(var(--sky-1), var(--sky-2) 65%); }
+.tw-layer { position: absolute; inset: 0; will-change: transform; }
+.tw-layer > svg { position: absolute; inset: 0; width: 100%; overflow: visible; }
+.tw-sun { position: absolute; aspect-ratio: 1; border-radius: 50%; background: var(--sun); }
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .tw-layer { animation: tw-parallax linear both; animation-timeline: scroll(root); animation-range: 0 100vh; }
+  }
+}
+@keyframes tw-parallax { to { transform: translateY(calc(var(--depth) * 100vh)); } }
+.tw-layer > .tw-rotor { inset: auto; will-change: transform; animation: tw-turn var(--turn, 18s) linear infinite; }
 @keyframes tw-turn { to { transform: rotate(360deg); } }
 .tw-opening .tw-chapter-head { position: absolute; top: 15%; left: clamp(1.25rem, 7vw, 8rem); right: 1.25rem; margin: 0; }
 .tw-opening h1 {
@@ -106,27 +130,26 @@
 /* ------------------------------------------------------------------ scenes, side by side */
 @media (min-width: 900px) {
   /* the whole column moves, also the text before and after the scene: it is the page that makes room */
-  .tw-book .tw-main > :not(.tw-opening, .tw-spread, .tw-scene), .tw-book .tw-scene-text { transition: transform 1.1s cubic-bezier(0.5, 0, 0.15, 1); }
-  .tw-book .tw-main[data-scene="right"] > :not(.tw-opening, .tw-spread, .tw-scene), .tw-book .tw-main[data-scene="right"] .tw-scene-text { transform: translateX(-24vw); }
-  .tw-book .tw-main[data-scene="left"] > :not(.tw-opening, .tw-spread, .tw-scene), .tw-book .tw-main[data-scene="left"] .tw-scene-text { transform: translateX(24vw); }
+  .tw-book :is(.tw-column, .tw-scene-text) { transition: transform 1.1s cubic-bezier(0.45, 0, 0.15, 1); will-change: transform; }
+  .tw-book .tw-main[data-scene="right"] :is(.tw-column, .tw-scene-text) { transform: translateX(-24vw); }
+  .tw-book .tw-main[data-scene="left"] :is(.tw-column, .tw-scene-text) { transform: translateX(24vw); }
 
   .tw-book .tw-scene { margin: 0; }
   .tw-book .tw-scene-text { width: var(--col); margin: 0 auto; padding: 1.6rem 0; min-height: 70vh; }
   /* the visual is there from before the text of the scene, to a little after its end */
-  .tw-book .tw-stage { position: absolute; top: -58vh; bottom: -32vh; width: 52vw; height: auto; z-index: 0; background: none; pointer-events: none; }
+  .tw-book .tw-stage { position: absolute; top: -58vh; bottom: -32vh; width: round(52vw, 1px); height: auto; z-index: 0; background: none; pointer-events: none; }
   .tw-book .tw-scene[data-side="right"] .tw-stage { right: 0; }
   .tw-book .tw-scene[data-side="left"] .tw-stage { left: 0; }
   .tw-book .tw-stage-in { position: sticky; top: 0; height: 100vh; }
-  .tw-js.tw-book .tw-stage-in { opacity: 0; transform: translateX(9vw); transition: opacity 0.7s, transform 1.1s cubic-bezier(0.2, 0.6, 0.2, 1); }
+  .tw-js.tw-book .tw-stage-in { opacity: 0; transform: translateX(9vw); transition: opacity 0.8s ease, transform 1.1s cubic-bezier(0.2, 0.6, 0.2, 1); will-change: opacity, transform; }
   .tw-js.tw-book .tw-scene[data-side="left"] .tw-stage-in { transform: translateX(-9vw); }
   .tw-js.tw-book .tw-scene.active .tw-stage-in { opacity: 1; transform: none; pointer-events: auto; }
-  .tw-book .tw-scene:not(.active) .tw-stage :is(canvas, iframe, video) { visibility: hidden; transition: visibility 0s 0.7s; }
   /* pictures fill their half of the page and fade into the paper towards the text */
-  .tw-book .tw-stage p > .tw-img, .tw-book .tw-stage-in > .tw-video { height: 100vh; max-height: none; object-fit: cover; }
-  .tw-book .tw-scene[data-side="right"] .tw-stage-in:has(> p > .tw-img, > .tw-video) { mask-image: linear-gradient(to right, transparent, #000 16%); }
-  .tw-book .tw-scene[data-side="left"] .tw-stage-in:has(> p > .tw-img, > .tw-video) { mask-image: linear-gradient(to left, transparent, #000 16%); }
-  .tw-book .tw-scene[data-side="right"] .tw-model canvas { mask-image: linear-gradient(to right, transparent, #000 9%); }
-  .tw-book .tw-scene[data-side="left"] .tw-model canvas { mask-image: linear-gradient(to left, transparent, #000 9%); }
+  .tw-book .tw-stage p > .tw-img, .tw-book .tw-stage-in > .tw-video { height: 100vh; max-height: none; object-fit: cover; clip-path: inset(0 1px); }
+  .tw-book .tw-stage-in::after { content: ''; position: absolute; top: 0; bottom: 0; width: 9%; pointer-events: none; }
+  .tw-book .tw-stage-in:has(> p > .tw-img, > .tw-video)::after { width: 16%; }
+  .tw-book .tw-scene[data-side="right"] .tw-stage-in::after { left: 0; background: linear-gradient(to right, var(--bg) 2px, transparent); }
+  .tw-book .tw-scene[data-side="left"] .tw-stage-in::after { right: 0; background: linear-gradient(to left, var(--bg) 2px, transparent); }
   .tw-book .tw-stage-in > :is(.tw-embed, .tw-tikz, .tw-float) { width: 86%; }
 }
 @media (max-width: 899.98px) {

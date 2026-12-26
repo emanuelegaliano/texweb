@@ -194,12 +194,20 @@ function mountWidgets(registry) {
     }
   }, { rootMargin: '300px 0px' });
   document.querySelectorAll('.tw-widget[data-widget]').forEach((el) => {
+    // models are prepared as soon as the page is idle: starting one while the reader scrolls would be felt
+    if (el.dataset.widget === 'texweb:model') { idle(() => mount(el, registry)); return; }
     // those already near the screen are mounted right away, without waiting for the observer
     const r = el.getBoundingClientRect();
     if (r.top < innerHeight + 300 && r.bottom > -300) mount(el, registry);
     else io.observe(el);
   });
 }
+
+const idle = (fn) => {
+  const later = () => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200));
+  if (document.readyState === 'complete') later();
+  else addEventListener('load', later, { once: true });
+};
 
 async function mount(el, registry) {
   const name = el.dataset.widget;

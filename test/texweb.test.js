@@ -11,6 +11,7 @@ import { Renderer } from '../src/render.js';
 import { detectLang } from '../src/locale.js';
 import { embedUrl } from '../src/media.js';
 import { scenery } from '../src/scenery.js';
+import { columns } from '../src/site.js';
 
 // renders a minimal document and returns the pages and the diagnostics
 function render(body, { preamble = '', bib = '', widgets = new Map(), lang = 'en', config = {}, files = {} } = {}) {
@@ -447,4 +448,11 @@ test('the landscape of a chapter is always the same, and different from the othe
   assert.equal(scenery('The lamp'), scenery('The lamp'));
   assert.notEqual(scenery('The lamp'), scenery('The sea'));
   assert.doesNotMatch(scenery('The lamp'), /NaN|undefined/);
+});
+
+test('book layout: the text between scenes is one column', () => {
+  const scene = '<section class="tw-scene" data-side="left">x</section>';
+  assert.deepEqual(columns(['<p>a</p>', '<p>b</p>', scene, '<figure class="tw-spread">y</figure>', '<p>c</p>']), [
+    '<div class="tw-column"><p>a</p>\n<p>b</p></div>', scene, '<figure class="tw-spread">y</figure>', '<div class="tw-column"><p>c</p></div>',
+  ]);
 });

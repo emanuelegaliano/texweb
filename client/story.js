@@ -1,7 +1,7 @@
 import { prefersReducedMotion } from './lib/dom.js';
 
 // What happens while the text scrolls: the scene being read, the view of its visual (\cue), the
-// mood of the page (\mood), the landscape behind the title. A single function looks at where the
+// mood of the page (\mood). A single function looks at where the
 // marks written by texweb are on the screen and sets everything from there: it remembers nothing,
 // so going back up or jumping to a section works like scrolling down.
 
@@ -27,7 +27,7 @@ export function story() {
     book: document.documentElement.classList.contains('tw-book'),
     opening: main.querySelector('.tw-opening'),
     moods: all('.tw-mark[data-mood]'),
-    scenes: all('.tw-scene').map((el) => ({ el, cues: [...el.querySelectorAll('.tw-mark[data-cue]')] })),
+    scenes: all('.tw-scene').map((el) => ({ el, stage: el.querySelector('.tw-stage'), cues: [...el.querySelectorAll('.tw-mark[data-cue]')] })),
   };
   ambientVideos(all('video[data-ambient]'));
   if (first) {
@@ -50,13 +50,19 @@ function update() {
   const { main, book, opening, moods, scenes } = page;
   const vh = innerHeight;
   // on narrow screens the visual takes the upper part, and the text is read in the lower one
-  const line = vh * (matchMedia('(max-width: 899.98px)').matches ? 0.8 : 0.62);
+  const narrow = matchMedia('(max-width: 899.98px)').matches;
+  const line = vh * (narrow ? 0.8 : 0.62);
 
   const active = scenes.findLast(({ el }) => {
     const r = el.getBoundingClientRect();
     return r.top < line && r.bottom > vh * 0.38;
   });
-  for (const { el } of scenes) el.classList.toggle('active', el === active?.el);
+  for (const { el, stage } of scenes) {
+    el.classList.toggle('active', el === active?.el);
+    // the visuals that are not showing are out of the way of clicks and of the keyboard
+    const away = book && !narrow && el !== active?.el;
+    if (stage.inert !== away) stage.inert = away;
+  }
   if (active) main.dataset.scene = active.el.dataset.side;
   else delete main.dataset.scene;
   if (active?.cues.length) show(active.el, lastAbove(active.cues, line));
@@ -67,7 +73,6 @@ function update() {
     document.body.dataset.mood = mood;
     document.dispatchEvent(new CustomEvent('texweb:mood', { detail: mood }));
   }
-  if (opening && scrollY < opening.offsetHeight && !prefersReducedMotion()) opening.style.setProperty('--scroll', `${scrollY}px`);
 }
 
 function show(scene, mark) {

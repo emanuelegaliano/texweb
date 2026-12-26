@@ -1,6 +1,8 @@
 // The landscape behind the title of a chapter that has no \opening of its own: hills one behind
 // the other, drawn from the title, so every chapter has a different one and always the same.
 // The colors are CSS variables (--sky-*, --ridge-*): they follow the mood of the page.
+// Every range is an element of its own, and so are the blades of the turbines: the browser draws
+// each of them once, and then only moves them.
 
 const W = 1600, H = 900;
 
@@ -50,28 +52,38 @@ function trees(rnd, y, size, count) {
   return out;
 }
 
+// the tower, drawn with the hills, and the blades, which turn on top of it
 function turbine(rnd, y, x, size) {
   const foot = y(x) + 4, top = foot - size, blade = size * 0.62;
   const arm = `<path d="M0 0L${n(size * 0.03)} ${n(-blade * 0.25)}L0 ${n(-blade)}L${n(-size * 0.012)} 0z"/>`;
-  return `<path d="M${n(x - size * 0.022)} ${n(foot)}L${n(x - size * 0.01)} ${n(top)}h${n(size * 0.02)}L${n(x + size * 0.022)} ${n(foot)}z"/>`
-    + `<g transform="translate(${n(x)} ${n(top)})"><g class="tw-rotor" style="--turn:${n(14 + rnd() * 10)}s"><g transform="rotate(${n(rnd() * 120)})">${[0, 120, 240].map((r) => `<g transform="rotate(${r})">${arm}</g>`).join('')}</g></g></g>`;
+  const first = Math.floor(rnd() * 120), r = Math.ceil(blade);
+  return {
+    tower: `<path d="M${n(x - size * 0.022)} ${n(foot)}L${n(x - size * 0.01)} ${n(top)}h${n(size * 0.02)}L${n(x + size * 0.022)} ${n(foot)}z"/>`,
+    rotor: `<svg class="tw-rotor" viewBox="${-r} ${-r} ${2 * r} ${2 * r}" style="left:${percent(x - r, W)};top:${percent(top - r, H)};width:${percent(2 * r, W)};--turn:${n(14 + rnd() * 10)}s">`
+      + `${[0, 120, 240].map((a) => `<g transform="rotate(${a + first})">${arm}</g>`).join('')}</svg>`,
+  };
 }
+
+const percent = (v, total) => `${Math.round((v / total) * 1e4) / 100}%`;
+const drawing = (shapes) => `<svg viewBox="0 0 ${W} ${H}">${shapes}</svg>`;
 
 export function scenery(seed) {
   const rnd = random(seed);
   const layers = [0, 1, 2, 3, 4].map((i) => {
     const y = profile(rnd, 470 + i * 88, 34 + i * 5);
-    let extra = '';
+    let shapes = '', rotors = '';
     if (i === 2) {
       const first = 0.52 + rnd() * 0.2;
-      for (let k = 0; k < 3; k++) extra += turbine(rnd, y, W * (first + k * 0.085), 130 - k * 16);
+      for (let k = 0; k < 3; k++) {
+        const { tower, rotor } = turbine(rnd, y, W * (first + k * 0.085), 130 - k * 16);
+        shapes += tower;
+        rotors += rotor;
+      }
     }
-    if (i >= 1) extra += trees(rnd, y, 10 + i * 9, 5 + i * 2);
-    return `<g class="tw-layer" style="--depth:${n((4 - i) * 0.09)};fill:var(--ridge-${i + 1})">${extra}${ridge(y)}</g>`;
+    if (i >= 1) shapes += trees(rnd, y, 10 + i * 9, 5 + i * 2);
+    return `<div class="tw-layer" style="--depth:${n((4 - i) * 0.9) / 10};fill:var(--ridge-${i + 1})">${drawing(shapes + ridge(y))}${rotors}</div>`;
   });
-  const sunX = Math.round(W * (0.6 + rnd() * 0.22)), sunY = Math.round(250 + rnd() * 90);
-  return `<svg class="tw-scenery" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">`
-    + '<defs><linearGradient id="tw-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky-1)"/><stop offset="0.65" style="stop-color:var(--sky-2)"/></linearGradient></defs>'
-    + `<rect width="${W}" height="${H}" fill="url(#tw-sky)"/>`
-    + `<g class="tw-layer" style="--depth:0.42;fill:var(--sun)"><circle cx="${sunX}" cy="${sunY}" r="62"/></g>${layers.join('')}</svg>`;
+  const sunX = W * (0.6 + rnd() * 0.22), sunY = 250 + rnd() * 90;
+  const sun = `<div class="tw-layer" style="--depth:0.42"><i class="tw-sun" style="left:${percent(sunX - 62, W)};top:${percent(sunY - 62, H)};width:${percent(124, W)}"></i></div>`;
+  return `<div class="tw-scenery" aria-hidden="true">${sun}${layers.join('')}</div>`;
 }

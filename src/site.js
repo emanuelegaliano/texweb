@@ -352,6 +352,18 @@ function opening(page, head, t) {
   return `<div class="tw-opening${page.kind === 'index' ? ' tw-opening-cover' : ''}" data-page-mood="${page.mood ?? 'day'}"><div class="tw-art">${art}</div>${head}<a class="tw-begin" href="#tw-text" aria-label="${esc(t.begin)}"></a></div><span id="tw-text"></span>`;
 }
 
+// book layout: the text between two full-width blocks is one column, which moves as a whole
+export function columns(chunks) {
+  const out = [];
+  let column = [];
+  const close = () => { if (column.length) out.push(`<div class="tw-column">${column.join('\n')}</div>`); column = []; };
+  for (const c of chunks) {
+    if (/^<(section class="tw-scene"|figure class="tw-spread")/.test(c)) { close(); out.push(c); } else column.push(c);
+  }
+  close();
+  return out;
+}
+
 function pageHtml(page, { site, pages, diag }) {
   const { t } = site;
   const idx = pages.indexOf(page);
@@ -359,7 +371,7 @@ function pageHtml(page, { site, pages, diag }) {
   const next = idx >= 0 && idx < pages.length - 1 ? pages[idx + 1] : null;
   const plain = (s) => s.replace(/<[^>]*>/g, '');
   const [head = '', ...text] = page.chunks;
-  let main = site.book && page.kind !== 'index' ? [opening(page, head, t), ...text].join('\n') : page.chunks.join('\n');
+  let main = site.book && page.kind !== 'index' ? [opening(page, head, t), ...columns(text)].join('\n') : page.chunks.join('\n');
   if (page.kind === 'index') {
     let part = null;
     const list = pages.map((p) => {
@@ -369,7 +381,8 @@ function pageHtml(page, { site, pages, diag }) {
       return `${head}<li${p.part ? ' class="in-part"' : ''}><a href="${p.slug}.html">${p.number ? `<span class="tw-nav-num">${p.number}</span>` : ''}<span class="tw-nav-title">${plain(p.title)}</span></a></li>`;
     }).join('');
     const cover = `<header class="tw-chapter-head tw-cover"><h1>${esc(site.title)}</h1>${site.author ? `<p class="tw-author">${esc(site.author)}</p>` : ''}${credits(site.credits)}${site.logos?.length ? `<div class="tw-cover-logos">${site.logos.map((l) => `<img src="${escAttr(encodeURI(l))}" alt="">`).join('')}</div>` : ''}</header>`;
-    main = `${site.book ? opening(page, cover, t) : cover}${main}<ol class="tw-index">${list}</ol>`;
+    const index = `<ol class="tw-index">${list}</ol>`;
+    main = site.book ? [opening(page, cover, t), ...columns([...page.chunks, index])].join('\n') : `${cover}${main}${index}`;
   }
   const notes = page.footnotes.length
     ? `<section class="tw-footnotes"><ol>${page.footnotes.map((f, i) => `<li id="fn-${i + 1}">${f} <a href="#fnref-${i + 1}" aria-label="${esc(t.backToText)}">↩</a></li>`).join('')}</ol></section>`
@@ -385,7 +398,7 @@ function pageHtml(page, { site, pages, diag }) {
 <style id="tw-palette">${themeCss(site)}</style>
 <script>try{var m=localStorage.getItem('texweb-theme-mode');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}</script>
 </head>
-<body${site.book ? ` data-mood="${page.mood ?? 'day'}"` : ''}>
+<body${site.book ? ` data-mood="${page.mood ?? 'day'}"` : ''}>${site.book ? '\n<div class="tw-backdrop" aria-hidden="true"><i></i><i></i></div>' : ''}
 <header class="tw-topbar"><div class="tw-start">${menuButton(t)}<a class="tw-brand" href="index.html">${esc(site.title)}</a></div><div class="tw-actions">${pdfButton(site)}${reportButton(page, site)}<button class="tw-theme" type="button" aria-label="${esc(t.toggleTheme)}" title="${esc(t.toggleTheme)}">◐</button></div></header>
 <div class="tw-layout">
 <nav class="tw-nav" id="tw-nav" aria-label="${esc(t.contents)}">${nav(page, pages, t)}</nav>

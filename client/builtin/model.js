@@ -1,16 +1,55 @@
 import {
   AmbientLight, AnimationMixer, Box3, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, ACESFilmicToneMapping,
-  Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Timer, Vector3, WebGLRenderer,
+  Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { h, prefersReducedMotion } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
 
 // \model: a glTF model that turns by dragging it, and by itself when the text says so (\cue).
-// The camera is four numbers, { angle, tilt, zoom, at }: dragging and cues only change where they
-// are going, and the drawing loop brings the camera there.
+// The camera is a few numbers, { angle, tilt, zoom, x, y, z }: dragging and cues only change where
+// they are going, and the drawing loop brings the camera there. The loop runs only while something
+// moves: a still model costs nothing.
+
+// All the models of the page share one WebGL renderer, which draws each of them and copies the
+// result into its canvas. Starting a renderer stops the page for several frames, so it happens
+// once, before the reader gets to the first model (see mountWidgets in runtime.js).
+let studio = null;
+function getStudio() {
+  if (studio) return studio;
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true }); // throws without WebGL: the poster stays
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.setScissorTest(true);
+  const pmrem = new PMREMGenerator(renderer);
+  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  let width = 0, height = 0;
+  const draw = (scene, camera, canvas, context) => {
+    const { width: w, height: ht } = canvas;
+    if (w > width || ht > height) {
+      width = Math.max(w, width);
+      height = Math.max(ht, height);
+      renderer.setSize(width, height, false);
+    }
+    renderer.setViewport(0, 0, w, ht);
+    renderer.setScissor(0, 0, w, ht);
+    renderer.render(scene, camera);
+    context.clearRect(0, 0, w, ht);
+    context.drawImage(renderer.domElement, 0, height - ht, w, ht, 0, 0, w, ht);
+  };
+  studio = { renderer, environment, draw };
+  return studio;
+}
+
+// the same file used twice is loaded once
+const files = new Map();
+function load(src) {
+  if (!files.has(src)) files.set(src, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(src));
+  return files.get(src);
+}
 
 // the light follows the mood of the page
 const LIGHTS = {
@@ -20,40 +59,35 @@ const LIGHTS = {
 };
 
 const FOV = 28;
+const MAX_PIXELS = 2.2e6; // of a canvas: beyond this, sharper is only slower
 const rad = (deg) => (deg * Math.PI) / 180;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 export default {
   name: 'texweb:model',
   async mount(el, params, { onCue }) {
-    // throws without WebGL: the poster stays
-    const renderer = new WebGLRenderer({ antialias: true, alpha: true });
-    renderer.toneMapping = ACESFilmicToneMapping;
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(params.src);
+    const { renderer, environment, draw } = getStudio();
+    const gltf = await load(params.src);
+    const object = clone(gltf.scene);
 
     const scene = new Scene();
+    scene.environment = environment;
     const camera = new PerspectiveCamera(FOV, 1, 0.05, 60);
-    const { model, size } = normalized(gltf.scene);
+    const { model, size } = normalized(object);
     scene.add(model, shadow(size));
+    const light = lights(scene, camera);
 
-    const pmrem = new PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-    const applyMood = lights(scene, camera);
-
-    const canvas = renderer.domElement;
-    canvas.tabIndex = 0;
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', [params.alt, t('turn')].filter(Boolean).join('. '));
+    const canvas = h('canvas', { tabindex: 0, role: 'img', 'aria-label': [params.alt, t('turn')].filter(Boolean).join('. ') });
+    const context = canvas.getContext('2d');
     const hint = h('span', { class: 'tw-model-hint', 'aria-hidden': 'true' }, t('turn'));
-    el.append(canvas, hint);
 
     // ---------------------------------------------------------------- the camera
     const view = ({ angle, tilt, zoom, at }) => ({ angle, tilt, zoom, x: at[0] ?? 0, y: at[1] ?? 0, z: at[2] ?? 0 });
     const now = view(params);
+    const speed = { angle: 0, tilt: 0, zoom: 0, x: 0, y: 0, z: 0 };
     let goal = { ...now };
     let spin = params.spin && !prefersReducedMotion();
-    let dirty = true;
+    let wake = () => {};
 
     // a full turn is never needed: the camera takes the shorter way round
     const go = (next) => {
@@ -61,9 +95,8 @@ export default {
       goal.angle += Math.round((now.angle - goal.angle) / 360) * 360;
       spin = false;
       hint.classList.add('done');
+      wake();
     };
-    onCue((cue) => (cue ? go(cue) : go(params)));
-    if (params.spin && !prefersReducedMotion()) spin = true;
 
     const place = () => {
       const fit = Math.min(1, camera.aspect); // on a narrow stage the width decides the distance
@@ -77,7 +110,7 @@ export default {
     // ---------------------------------------------------------------- dragging, arrow keys
     let last = null;
     // after a close-up of one side the model turns around its middle again, or it would leave the stage
-    const touched = () => { spin = false; goal.x = goal.z = 0; hint.classList.add('done'); };
+    const touched = () => { spin = false; goal.x = goal.z = 0; hint.classList.add('done'); wake(); };
     canvas.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', (e) => {
       if (!last) return;
@@ -96,55 +129,81 @@ export default {
       touched();
     });
 
-    // ---------------------------------------------------------------- drawing, only while on screen
-    const mixer = params.animate && gltf.animations.length && !prefersReducedMotion() ? new AnimationMixer(gltf.scene) : null;
+    // ---------------------------------------------------------------- drawing
+    const mixer = params.animate && gltf.animations.length && !prefersReducedMotion() ? new AnimationMixer(object) : null;
     gltf.animations.forEach((clip) => mixer?.clipAction(clip).play());
-    const timer = new Timer();
+    const paint = () => { place(); draw(scene, camera, canvas, context); };
 
-    const draw = (time) => {
-      timer.update(time);
-      const dt = Math.min(timer.getDelta(), 0.1);
-      if (spin) goal.angle += dt * 14;
-      const k = prefersReducedMotion() ? 1 : 1 - Math.exp(-dt * (last ? 14 : 3.2));
+    // a spring without bounce: the camera starts and stops gently, also when the goal changes on the way
+    const follow = (dt) => {
+      const stiffness = last ? 22 : 4.2, decay = Math.exp(-stiffness * dt);
+      let moving = false;
       for (const key of Object.keys(now)) {
-        const d = goal[key] - now[key];
-        if (Math.abs(d) < 0.0005) continue;
-        now[key] += d * k;
-        dirty = true;
+        const still = key === 'angle' || key === 'tilt' ? 0.02 : 0.0005;
+        const d = now[key] - goal[key];
+        if (prefersReducedMotion() || (Math.abs(d) < still && Math.abs(speed[key]) < still)) {
+          moving ||= d !== 0;
+          now[key] = goal[key];
+          speed[key] = 0;
+          continue;
+        }
+        const step = (speed[key] + stiffness * d) * dt;
+        speed[key] = (speed[key] - stiffness * step) * decay;
+        now[key] = goal[key] + (d + step) * decay;
+        moving = true;
       }
-      if (mixer) { mixer.update(dt); dirty = true; }
-      if (!dirty) return;
-      dirty = false;
-      place();
-      renderer.render(scene, camera);
+      return moving;
+    };
+
+    let frame = 0, before = 0, visible = false;
+    const tick = (time) => {
+      const dt = Math.min((time - before) / 1000, 0.05);
+      before = time;
+      if (spin) goal.angle += dt * 14;
+      mixer?.update(dt);
+      const moving = [follow(dt), light.follow(dt), Boolean(mixer), spin].some(Boolean);
+      if (moving) paint();
+      frame = visible && (moving || last) ? requestAnimationFrame(tick) : 0;
+    };
+    wake = () => {
+      if (frame || !visible) return;
+      before = performance.now();
+      frame = requestAnimationFrame(tick);
     };
 
     const resize = () => {
       const { clientWidth: w, clientHeight: ht } = el;
       if (!w || !ht) return;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-      renderer.setSize(w, ht, false);
+      const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (w * ht)));
+      const [cw, ch] = [Math.round(w * ratio), Math.round(ht * ratio)];
+      if (canvas.width === cw && canvas.height === ch) return;
+      canvas.width = cw;
+      canvas.height = ch;
       camera.aspect = w / ht;
       camera.updateProjectionMatrix();
-      place();
-      renderer.render(scene, camera);
+      paint();
     };
-    const onMood = () => { applyMood(); dirty = true; };
+
+    // everything slow is done here, while the poster is still showing
+    await renderer.compileAsync(scene, camera);
+    el.append(canvas, hint);
+    resize();
+    onCue((cue) => go(cue ?? params));
+
+    const onMood = () => { light.change(); wake(); };
     document.addEventListener('texweb:mood', onMood);
     const sizes = new ResizeObserver(resize);
     sizes.observe(el);
     const seen = new IntersectionObserver(([entry]) => {
-      renderer.setAnimationLoop(entry.isIntersecting ? draw : null);
+      visible = entry.isIntersecting;
+      wake();
       if (el.isConnected) return;
-      // the dev server has removed the model from the page: browsers allow few WebGL contexts
+      // the dev server has removed the model from the page
       seen.disconnect();
       sizes.disconnect();
       document.removeEventListener('texweb:mood', onMood);
-      renderer.dispose();
-      renderer.forceContextLoss();
     });
     seen.observe(el);
-    resize();
   },
 };
 
@@ -169,17 +228,34 @@ function lights(scene, camera) {
   camera.add(key, key.target);
   key.target.position.set(0, 0, -4);
   scene.add(fill, base, camera);
-  const apply = () => {
+  // the light goes from one mood to the next together with the page
+  const mood = () => {
     const l = LIGHTS[document.body.dataset.mood] ?? LIGHTS.day;
-    fill.color = new Color(l.sky);
-    fill.groundColor = new Color(l.ground);
-    fill.intensity = l.fill;
-    key.color = new Color(l.key);
-    key.intensity = l.power;
-    scene.environmentIntensity = l.reflections;
+    return { sky: new Color(l.sky), ground: new Color(l.ground), key: new Color(l.key), fill: l.fill, power: l.power, reflections: l.reflections };
   };
-  apply();
-  return apply;
+  let from = mood(), to = from, progress = 1;
+  const mix = (k) => {
+    fill.color.lerpColors(from.sky, to.sky, k);
+    fill.groundColor.lerpColors(from.ground, to.ground, k);
+    key.color.lerpColors(from.key, to.key, k);
+    fill.intensity = from.fill + (to.fill - from.fill) * k;
+    key.intensity = from.power + (to.power - from.power) * k;
+    scene.environmentIntensity = from.reflections + (to.reflections - from.reflections) * k;
+  };
+  mix(1);
+  return {
+    change() {
+      from = { sky: fill.color.clone(), ground: fill.groundColor.clone(), key: key.color.clone(), fill: fill.intensity, power: key.intensity, reflections: scene.environmentIntensity };
+      to = mood();
+      progress = 0;
+    },
+    follow(dt) {
+      if (progress >= 1) return false;
+      progress = prefersReducedMotion() ? 1 : Math.min(1, progress + dt / 1.2);
+      mix(progress);
+      return true;
+    },
+  };
 }
 
 // a soft shadow under the model, so that it stands on something
