@@ -42,5 +42,6 @@ export const fmt = (v, digits = 0) => {
   return r.replace('-', '−');
 };
 
-export const prefersReducedMotion = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// asked once and then only read, also at every frame: browsers keep every query they are given up to date
+let reducedMotion = null;
+export const prefersReducedMotion = () => (reducedMotion ??= window.matchMedia('(prefers-reduced-motion: reduce)')).matches;

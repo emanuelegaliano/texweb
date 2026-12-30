@@ -398,7 +398,7 @@ function pageHtml(page, { site, pages, diag }) {
 <style id="tw-palette">${themeCss(site)}</style>
 <script>try{var m=localStorage.getItem('texweb-theme-mode');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}</script>
 </head>
-<body${site.book ? ` data-mood="${page.mood ?? 'day'}"` : ''}>${site.book ? '\n<div class="tw-backdrop" aria-hidden="true"><i></i><i></i></div>' : ''}
+<body${site.book ? ` data-mood="${page.mood ?? 'day'}"` : ''}>${site.book ? `\n<div class="tw-backdrop" data-mood="${page.mood ?? 'day'}" aria-hidden="true"><i></i><i></i></div>` : ''}
 <header class="tw-topbar"><div class="tw-start">${menuButton(t)}<a class="tw-brand" href="index.html">${esc(site.title)}</a></div><div class="tw-actions">${pdfButton(site)}${reportButton(page, site)}<button class="tw-theme" type="button" aria-label="${esc(t.toggleTheme)}" title="${esc(t.toggleTheme)}">◐</button></div></header>
 <div class="tw-layout">
 <nav class="tw-nav" id="tw-nav" aria-label="${esc(t.contents)}">${nav(page, pages, t)}</nav>

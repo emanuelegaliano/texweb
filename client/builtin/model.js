@@ -14,33 +14,53 @@ import { t } from '../lib/i18n.js';
 // they are going, and the drawing loop brings the camera there. The loop runs only while something
 // moves: a still model costs nothing.
 
-// All the models of the page share one WebGL renderer, which draws each of them and copies the
-// result into its canvas. Starting a renderer stops the page for several frames, so it happens
-// once, before the reader gets to the first model (see mountWidgets in runtime.js).
+// All the models of the page share one WebGL renderer: starting one stops the page for several frames,
+// so it happens once, before the reader gets to the first model (see mountWidgets in runtime.js).
+// Its canvas goes from model to model, to the one that is moving; the others keep a still picture
+// in a canvas of their own. Copying every frame would be simpler, but in Safari each copy stops
+// the drawing of the whole page until the graphics card has taken the model in.
 let studio = null;
 function getStudio() {
   if (studio) return studio;
   const renderer = new WebGLRenderer({ antialias: true, alpha: true }); // throws without WebGL: the poster stays
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.setScissorTest(true);
   const pmrem = new PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
-  let width = 0, height = 0;
-  const draw = (scene, camera, canvas, context) => {
-    const { width: w, height: ht } = canvas;
-    if (w > width || ht > height) {
-      width = Math.max(w, width);
-      height = Math.max(ht, height);
-      renderer.setSize(width, height, false);
-    }
-    renderer.setViewport(0, 0, w, ht);
-    renderer.setScissor(0, 0, w, ht);
+  const live = renderer.domElement;
+  live.setAttribute('aria-hidden', 'true');
+  let owner = null; // the model that has the canvas
+
+  const render = ({ scene, camera, canvas: { width, height } }) => {
+    if (live.width !== width || live.height !== height) renderer.setSize(width, height, false);
     renderer.render(scene, camera);
-    context.clearRect(0, 0, w, ht);
-    context.drawImage(renderer.domElement, 0, height - ht, w, ht, 0, 0, w, ht);
   };
-  studio = { renderer, environment, draw };
+  const picture = (view) => {
+    render(view);
+    view.context.clearRect(0, 0, view.canvas.width, view.canvas.height);
+    view.context.drawImage(live, 0, 0);
+  };
+  studio = {
+    renderer, environment,
+    // moving: the model wants the canvas, unless the one that has it is moving too
+    draw(view, moving) {
+      if (view !== owner && (!moving || owner?.moving())) {
+        picture(view);
+        if (owner) render(owner);
+        return;
+      }
+      if (view !== owner) {
+        if (owner) picture(owner);
+        owner = view;
+        view.canvas.before(live);
+        view.context.clearRect(0, 0, view.canvas.width, view.canvas.height);
+      }
+      render(view);
+    },
+    leave(view) {
+      if (view === owner) owner = null;
+    },
+  };
   return studio;
 }
 
@@ -66,7 +86,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 export default {
   name: 'texweb:model',
   async mount(el, params, { onCue }) {
-    const { renderer, environment, draw } = getStudio();
+    const { renderer, environment, draw, leave } = getStudio();
     const gltf = await load(params.src);
     const object = clone(gltf.scene);
 
@@ -132,7 +152,8 @@ export default {
     // ---------------------------------------------------------------- drawing
     const mixer = params.animate && gltf.animations.length && !prefersReducedMotion() ? new AnimationMixer(object) : null;
     gltf.animations.forEach((clip) => mixer?.clipAction(clip).play());
-    const paint = () => { place(); draw(scene, camera, canvas, context); };
+    const picture = { scene, camera, canvas, context, moving: () => frame !== 0 };
+    const paint = (moving) => { place(); draw(picture, moving); };
 
     // a spring without bounce: the camera starts and stops gently, also when the goal changes on the way
     const follow = (dt) => {
@@ -155,18 +176,21 @@ export default {
       return moving;
     };
 
+    // a stage that is not being read is inert (see story.js): its model waits
+    const stage = el.closest('.tw-stage');
     let frame = 0, before = 0, visible = false;
+    const showing = () => visible && !stage?.inert;
     const tick = (time) => {
-      const dt = Math.min((time - before) / 1000, 0.05);
+      const dt = Math.min(Math.max(time - before, 0) / 1000, 0.05);
       before = time;
       if (spin) goal.angle += dt * 14;
       mixer?.update(dt);
       const moving = [follow(dt), light.follow(dt), Boolean(mixer), spin].some(Boolean);
-      if (moving) paint();
-      frame = visible && (moving || last) ? requestAnimationFrame(tick) : 0;
+      if (moving) paint(true);
+      frame = showing() && (moving || last) ? requestAnimationFrame(tick) : 0;
     };
     wake = () => {
-      if (frame || !visible) return;
+      if (frame || !showing()) return;
       before = performance.now();
       frame = requestAnimationFrame(tick);
     };
@@ -181,7 +205,7 @@ export default {
       canvas.height = ch;
       camera.aspect = w / ht;
       camera.updateProjectionMatrix();
-      paint();
+      paint(false);
     };
 
     // everything slow is done here, while the poster is still showing
@@ -190,10 +214,12 @@ export default {
     resize();
     onCue((cue) => go(cue ?? params));
 
-    const onMood = () => { light.change(); wake(); };
+    const onMood = (e) => { light.change(e.detail); wake(); };
     document.addEventListener('texweb:mood', onMood);
     const sizes = new ResizeObserver(resize);
     sizes.observe(el);
+    const turns = new MutationObserver(() => wake());
+    if (stage) turns.observe(stage, { attributeFilter: ['inert'] });
     const seen = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       wake();
@@ -201,6 +227,8 @@ export default {
       // the dev server has removed the model from the page
       seen.disconnect();
       sizes.disconnect();
+      turns.disconnect();
+      leave(picture);
       document.removeEventListener('texweb:mood', onMood);
     });
     seen.observe(el);
@@ -229,8 +257,8 @@ function lights(scene, camera) {
   key.target.position.set(0, 0, -4);
   scene.add(fill, base, camera);
   // the light goes from one mood to the next together with the page
-  const mood = () => {
-    const l = LIGHTS[document.body.dataset.mood] ?? LIGHTS.day;
+  const mood = (name = document.body.dataset.mood) => {
+    const l = LIGHTS[name] ?? LIGHTS.day;
     return { sky: new Color(l.sky), ground: new Color(l.ground), key: new Color(l.key), fill: l.fill, power: l.power, reflections: l.reflections };
   };
   let from = mood(), to = from, progress = 1;
@@ -244,9 +272,9 @@ function lights(scene, camera) {
   };
   mix(1);
   return {
-    change() {
+    change(name) {
       from = { sky: fill.color.clone(), ground: fill.groundColor.clone(), key: key.color.clone(), fill: fill.intensity, power: key.intensity, reflections: scene.environmentIntensity };
-      to = mood();
+      to = mood(name);
       progress = 0;
     },
     follow(dt) {

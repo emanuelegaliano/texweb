@@ -32,7 +32,6 @@
 .tw-stage-in > * { width: 100%; max-height: 100%; margin: 0; }
 .tw-stage .tw-model { height: 100%; }
 .tw-stage p { margin: 0; text-align: center; height: 100%; text-indent: 0; }
-.tw-stage .tw-img, .tw-stage .tw-tikz { transition: transform 1.4s cubic-bezier(0.3, 0, 0.2, 1), transform-origin 1.4s cubic-bezier(0.3, 0, 0.2, 1); }
 .tw-stage p > .tw-img { height: 100%; width: 100%; object-fit: contain; }
 .tw-stage > .tw-stage-in > .tw-video { height: 100%; object-fit: contain; }
 
