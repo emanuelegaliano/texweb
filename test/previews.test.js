@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { previewId, placeCard, cardWidth, createPreview } from '../client/previews.js';
+import { previewTarget, createPages, placeCard, cardWidth, createPreview } from '../client/previews.js';
 import { sectionOf } from '../client/lib/toc.js';
 import { readPreamble } from '../src/preamble.js';
 import { Diagnostics } from '../src/diagnostics.js';
@@ -13,16 +13,40 @@ import { Renderer } from '../src/render.js';
 const PAGE = 'https://me.github.io/notes/b.html';
 
 test('a reference to the same page gives the id of its target', () => {
-  assert.equal(previewId('https://me.github.io/notes/b.html#figure-1', PAGE), 'figure-1');
+  assert.deepEqual(previewTarget('https://me.github.io/notes/b.html#figure-1', PAGE), { page: null, id: 'figure-1' });
 });
 
 test('the same page is recognized without .html, as GitHub Pages also serves it', () => {
-  assert.equal(previewId('https://me.github.io/notes/b.html#figure-1', 'https://me.github.io/notes/b?x=1#eq-2'), 'figure-1');
+  assert.deepEqual(previewTarget('https://me.github.io/notes/b.html#figure-1', 'https://me.github.io/notes/b?x=1#eq-2'), { page: null, id: 'figure-1' });
 });
 
-test('a reference to another page, or without a target, has no preview', () => {
-  assert.equal(previewId('https://me.github.io/notes/a.html#figure-1', PAGE), null);
-  assert.equal(previewId('https://me.github.io/notes/b.html', PAGE), null);
+test('a reference to another chapter gives its page too', () => {
+  assert.deepEqual(previewTarget('https://me.github.io/notes/a.html#figure-1', PAGE), { page: '/notes/a.html', id: 'figure-1' });
+});
+
+test('a link without a target, or out of the notes, has no preview', () => {
+  assert.equal(previewTarget('https://me.github.io/notes/b.html', PAGE), null);
+  assert.equal(previewTarget('https://me.github.io/other/a.html#figure-1', PAGE), null);
+  assert.equal(previewTarget('https://example.com/notes/a.html#figure-1', PAGE), null);
+});
+
+// ---------------------------------------------------------------------- the pages of other chapters
+test('a page is loaded once, and again after it is forgotten', async () => {
+  const loaded = [];
+  const pages = createPages(async (url) => { loaded.push(url); return `page ${url}`; });
+  assert.equal(await pages.get('a'), 'page a');
+  assert.equal(await pages.get('a'), 'page a');
+  assert.deepEqual(loaded, ['a']);
+  pages.forget();
+  await pages.get('a');
+  assert.deepEqual(loaded, ['a', 'a']);
+});
+
+test('a page that could not be loaded is tried again', async () => {
+  const answers = [Promise.reject(new Error('offline')), Promise.resolve('page a')];
+  const pages = createPages(() => answers.shift());
+  await assert.rejects(pages.get('a'), /offline/);
+  assert.equal(await pages.get('a'), 'page a');
 });
 
 // ---------------------------------------------------------------------- where the card goes
@@ -148,9 +172,10 @@ See \ref{fig:a}.
   const r = new Renderer({ root: dir, preamble: readPreamble(src), diag: new Diagnostics(dir), bib: new Map(), widgets: new Map(), config: { lang: 'en', katexMacros: {} } });
   r.renderDocument(main);
   const [first, second] = ['first', 'second'].map((slug) => r.pages.find((p) => p.slug === slug).chunks.join('\n'));
-  const targets = (html, page) => [...html.matchAll(/class="tw-ref" href="([^"]+)"/g)].map((m) => previewId(new URL(m[1], page).href, page));
-  const found = targets(first, 'http://localhost/first.html');
-  assert.equal(found.length, 3);
-  assert.deepEqual(found.filter((id) => !first.includes(`id="${id}"`)), []);
-  assert.deepEqual(targets(second, 'http://localhost/second.html'), [null]);
+  const targets = (html, page) => [...html.matchAll(/class="tw-ref" href="([^"]+)"/g)].map((m) => previewTarget(new URL(m[1], page).href, page));
+  const inPage = targets(first, 'http://localhost/first.html');
+  const fromAnother = targets(second, 'http://localhost/second.html');
+  assert.deepEqual(inPage.map((t) => t.page), [null, null, null]);
+  assert.deepEqual(fromAnother.map((t) => t.page), ['/first.html']);
+  assert.deepEqual([...inPage, ...fromAnother].filter(({ id }) => !first.includes(`id="${id}"`)), []);
 });

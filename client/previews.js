@@ -3,9 +3,9 @@ import { glide } from './lib/glide.js';
 
 // Previews of the references: with the pointer on "figure 9.2", a card in the margin shows the figure,
 // so there is no need to leave the line and come back. A click follows the link, as always. It works for
-// what is in the same page and can be read alone: figures, tables, algorithms, boxes and formulas.
-// References to sections and to other pages have no preview, and nothing has one on touch and narrow
-// screens, or in the book layout, whose margin belongs to the scenes.
+// what can be read alone, also in another chapter: figures, tables, algorithms, boxes and formulas.
+// References to sections have no preview, and nothing has one on touch and narrow screens, or in the
+// book layout, whose margin belongs to the scenes.
 
 const PREVIEWED = '.tw-float, .tw-box, .tw-math';
 const ROOM = '(hover: hover) and (min-width: 860px)';
@@ -14,11 +14,35 @@ const ROOM = '(hover: hover) and (min-width: 860px)';
 // some hosts, like GitHub Pages, serve b.html as b too
 const pathOf = (url) => url.pathname.replace(/\.html$/, '');
 
-// the id a link leads to, when it is in this page; null for any other link. Both addresses are absolute
-export function previewId(href, page) {
+const folderOf = (url) => url.pathname.replace(/[^/]*$/, '');
+
+// what a link leads to: the id of an element, and the address of its page, null when it is this one.
+// Null for a link without a target or out of the notes, whose pages are all in one folder.
+// Both arguments are absolute addresses
+export function previewTarget(href, page) {
   const url = new URL(href), here = new URL(page);
-  if (url.origin !== here.origin || pathOf(url) !== pathOf(here)) return null;
-  return decodeURIComponent(url.hash.slice(1)) || null;
+  const id = decodeURIComponent(url.hash.slice(1));
+  if (!id || url.origin !== here.origin || folderOf(url) !== folderOf(here)) return null;
+  return { id, page: pathOf(url) === pathOf(here) ? null : url.pathname };
+}
+
+// ---------------------------------------------------------------------- the pages of other chapters
+// Loads each page once; one that could not be loaded is tried again the next time
+export function createPages(load) {
+  const pages = new Map();
+  return {
+    get(url) {
+      if (!pages.has(url)) pages.set(url, load(url).catch((err) => { pages.delete(url); throw err; }));
+      return pages.get(url);
+    },
+    forget: () => pages.clear(),
+  };
+}
+
+async function loadPage(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return new DOMParser().parseFromString(await res.text(), 'text/html');
 }
 
 // ---------------------------------------------------------------------- where the card goes
@@ -95,7 +119,7 @@ export function createPreview({ show, hide }) {
 // The target as it was written: a mounted widget cannot be copied, so its static figure is shown.
 // Ids stay with the original, and footnotes too
 function copyOf(target, widgetSource) {
-  const copy = target.cloneNode(true);
+  const copy = document.importNode(target, true);
   const originals = target.querySelectorAll('.tw-widget');
   copy.querySelectorAll('.tw-widget').forEach((el, i) => {
     const source = document.createElement('template');
@@ -177,30 +201,50 @@ function createCard() {
   };
 }
 
-// widgetSource(el): the HTML of a widget before it was mounted. Returns the function that closes the
-// card, for when the content of the page changes under it
+// widgetSource(el): the HTML of a widget before it was mounted. Returns close(), for when the content
+// of the page changes under the card, and forget(), for when the other pages may have changed
 export function previews(widgetSource) {
-  if (document.documentElement.classList.contains('tw-book')) return () => {};
+  if (document.documentElement.classList.contains('tw-book')) return { close() {}, forget() {} };
   const room = matchMedia(ROOM);
-  const targetOf = (link) => {
-    const target = document.getElementById(previewId(link.href, location.href) ?? '');
-    return target?.matches(PREVIEWED) ? target : null;
-  };
-  const linkAt = (el) => {
-    const link = room.matches ? el.closest?.('.tw-main a.tw-ref') : null;
-    return link && targetOf(link) ? link : null;
+  const pages = createPages(loadPage);
+  const card = createCard();
+
+  const targetOf = (link) => previewTarget(link.href, location.href);
+  // null for what has no preview, like a section
+  const contentOf = async (link) => {
+    const { id, page } = targetOf(link);
+    const target = (page ? await pages.get(page) : document).getElementById(id);
+    if (!target?.matches(PREVIEWED)) return null;
+    const copy = copyOf(target, widgetSource);
+    // the size of the card depends on its figures. One that is missing does not stop the rest
+    await Promise.allSettled([...copy.querySelectorAll('img')].map((img) => img.decode()));
+    return copy;
   };
 
-  const card = createCard();
+  let turn = 0; // while a page loads the pointer may have gone elsewhere
   const preview = createPreview({
-    show: (link) => card.show(link, copyOf(targetOf(link), widgetSource)),
-    hide: card.hide,
+    async show(link) {
+      const mine = ++turn;
+      // a page that cannot be loaded: the link is still there
+      const content = await contentOf(link).catch(() => null);
+      if (mine !== turn) return;
+      if (content) card.show(link, content);
+      else card.hide();
+    },
+    hide() {
+      turn++;
+      card.hide();
+    },
   });
 
   const follow = (el) => {
-    const link = linkAt(el);
-    if (link) preview.point(link);
-    else if (card.el.contains(el)) preview.stay();
+    const link = room.matches ? el.closest?.('.tw-main a.tw-ref') : null;
+    const target = link && targetOf(link);
+    if (target) {
+      // asked for at once, so that it is often there when the card opens
+      if (target.page) pages.get(target.page).catch(() => {});
+      preview.point(link);
+    } else if (card.el.contains(el)) preview.stay();
     else preview.leave();
   };
   document.addEventListener('pointerover', (e) => follow(e.target));
@@ -209,5 +253,5 @@ export function previews(widgetSource) {
   document.addEventListener('click', (e) => { if (e.target.closest?.('a')) preview.close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') preview.close(); });
   addEventListener('resize', preview.close);
-  return preview.close;
+  return { close: preview.close, forget: pages.forget };
 }

@@ -22,10 +22,10 @@ const BUILTIN = {
 
 // runtime of the generated pages: theme, table of contents, widget mounting
 export function start({ widgets }) {
-  const closePreview = previews((el) => widgetSource.get(el));
+  const preview = previews((el) => widgetSource.get(el));
   // what depends on the content of the page, done again when the dev server swaps it in
   const content = () => {
-    closePreview();
+    preview.close();
     spy();
     reportError();
     story();
@@ -33,6 +33,7 @@ export function start({ widgets }) {
   };
   // dev server only: before anything changes the page, so that it can tell what changed
   if (import.meta.hot) liveUpdate(import.meta.hot, { content, widgetSource: (el) => widgetSource.get(el) });
+  import.meta.hot?.on('texweb:update', preview.forget);
   theme();
   menu();
   sidenotes();

@@ -35,7 +35,7 @@ Run `texweb check` on an existing project to see what is missing before you star
 
 `\footnote` is shown as a **sidenote** in the right margin, next to the line that cites it, from 860px up: on pages with notes the text column leaves room for them, and on medium screens notes get narrower. On narrower screens (phones) tapping the note number opens the note right under its line. Without JavaScript the notes are listed at the end of the page.
 
-A **reference** (`\ref`, `\eqref`, ...) to a figure, a table, an algorithm, a box or a formula of the same page has a preview: with the pointer on it, a card in the right margin shows what it refers to. A click goes to the place in the text, as for any link, and the back button of the browser returns to the line. A widget is shown there with its PDF figure. References to sections and to other pages have no preview, and there is none below 860px, on touch screens and in the book layout.
+A **reference** (`\ref`, `\eqref`, ...) to a figure, a table, an algorithm, a box or a formula has a preview: with the pointer on it, a card in the right margin shows what it refers to, also when it is in another chapter. A click goes to the place in the text, as for any link, and the back button of the browser returns to the line. A widget is shown there with its PDF figure. References to sections have no preview, and there is none below 860px, on touch screens and in the book layout.
 
 ## Numbering
 
