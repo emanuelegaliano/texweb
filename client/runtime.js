@@ -11,7 +11,9 @@ import './story.css';
 import './book.css';
 import { t } from './lib/i18n.js';
 import { liveUpdate } from './live.js';
+import { previews } from './previews.js';
 import { story, onCue } from './story.js';
+import { sectionOf } from './lib/toc.js';
 
 // widgets that come with texweb, used by commands of the dialect instead of the widget environment
 const BUILTIN = {
@@ -20,8 +22,10 @@ const BUILTIN = {
 
 // runtime of the generated pages: theme, table of contents, widget mounting
 export function start({ widgets }) {
+  const closePreview = previews((el) => widgetSource.get(el));
   // what depends on the content of the page, done again when the dev server swaps it in
   const content = () => {
+    closePreview();
     spy();
     reportError();
     story();
@@ -163,19 +167,29 @@ function theme() {
   });
 }
 
-// highlights in the table of contents the section being read
+// highlights in the table of contents the section being read, and opens its subsections.
+// It is the last one whose heading has gone past the upper part of the screen: the observed area
+// goes up without end, so that a jump, over many headings at once, is noticed too
 let spyObserver = null;
 function spy() {
   spyObserver?.disconnect();
-  const links = new Map([...document.querySelectorAll('.tw-nav-sec a')].map((a) => [a.getAttribute('href').slice(1), a]));
-  if (!links.size) return;
-  const io = spyObserver = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      links.forEach((a, id) => a.classList.toggle('current', id === e.target.id));
+  const entries = [...document.querySelectorAll('.tw-nav-sec a')].map((a) => ({ a, li: a.parentElement, id: a.getAttribute('href').slice(1) }));
+  if (!entries.length) return;
+  const levels = entries.map(({ li }) => (li.classList.contains('lv-section') ? 'section' : 'subsection'));
+  const passed = new Set();
+  const io = spyObserver = new IntersectionObserver((changes) => {
+    for (const c of changes) {
+      if (c.isIntersecting) passed.add(c.target.id);
+      else passed.delete(c.target.id);
     }
-  }, { rootMargin: '0px 0px -70% 0px' });
-  links.forEach((_, id) => { const el = document.getElementById(id); if (el) io.observe(el); });
+    const current = entries.findLastIndex(({ id }) => passed.has(id));
+    const section = sectionOf(levels, current);
+    entries.forEach(({ a, li }, i) => {
+      a.classList.toggle('current', i === current);
+      li.classList.toggle('open', section >= 0 && sectionOf(levels, i) === section);
+    });
+  }, { rootMargin: '1000000px 0px -70% 0px' });
+  for (const { id } of entries) { const el = document.getElementById(id); if (el) io.observe(el); }
 }
 
 // widgets load when they are about to enter the screen; until they are ready

@@ -6,6 +6,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["bin/texweb.js", "dev", "../storybook-example", "--port", "5190"],
       "port": 5190
+    },
+    {
+      "name": "algoritmi",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["bin/texweb.js", "dev", "../Algoritmi-lm18", "--port", "5191"],
+      "port": 5191
     }
   ]
 }

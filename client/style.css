@@ -25,6 +25,7 @@
   --font-sans: 'Source Sans 3', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --tikz-filter: none;
+  --text-w: 41rem;
   color-scheme: light;
 }
 
@@ -157,10 +158,13 @@ a { color: var(--accent-soft); text-decoration-thickness: 1px; text-underline-of
 .tw-nav-sec { margin: 0.2rem 0 0.6rem !important; }
 .tw-nav-sec a { padding-left: 1.4rem; font-size: 0.82rem; }
 .tw-nav-sec .lv-subsection a { padding-left: 2.3rem; }
+/* in the side column only the section being read shows its subsections (the runtime sets .open) */
+@media (min-width: 1100px) { .tw-js:not(.tw-book) .tw-nav-sec .lv-subsection:not(.open) { display: none; } }
 .tw-nav-sec a.current { color: var(--accent); border-left-color: var(--accent-soft); }
 .tw-nav-num { display: inline-block; flex: none; min-width: 2.4rem; color: var(--ink-soft); opacity: 0.75; font-variant-numeric: tabular-nums; }
 
-.tw-main { max-width: 44rem; min-width: 0; padding: 2.5rem 0 5rem; }
+/* the lines of text are about 80 characters long; the margin beside them has the notes and the previews */
+.tw-main { max-width: var(--text-w); min-width: 0; padding: 2.5rem 0 5rem; }
 
 /* ===================================================== */
 /* HEADINGS                                              */
@@ -310,7 +314,7 @@ blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--ru
 
 @media (min-width: 860px) {
   :root { --note-w: 11.5rem; --note-gap: 1.5rem; }
-  .tw-main:has(.tw-sidenote) { max-width: min(44rem, calc(100% - var(--note-w) - var(--note-gap))); }
+  .tw-main:has(.tw-sidenote) { max-width: min(var(--text-w), calc(100% - var(--note-w) - var(--note-gap))); }
   .tw-sidenote, .tw-sidenote.open {
     display: block; float: right; clear: right; position: relative;
     width: var(--note-w); margin: 0.25rem calc(-1 * (var(--note-w) + var(--note-gap))) 0.6rem 0;
@@ -322,9 +326,25 @@ blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--ru
   .tw-sidenote.flash, .tw-sidenote:hover { border-left-color: var(--accent-soft); background: color-mix(in oklab, var(--accent-soft) 8%, transparent); }
   .tw-footnotes { display: none; }
 }
-@media (min-width: 1340px) {
+@media (min-width: 1280px) {
   :root { --note-w: 15rem; --note-gap: 2.5rem; }
 }
+
+/* previews of the references: a card in the margin, over the notes; position, size and movement
+   come from client/previews.js */
+.tw-card {
+  position: fixed; z-index: 9; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
+  box-shadow: 0 0.6rem 2rem rgb(0 0 0 / 0.16); font-size: 0.92rem; line-height: 1.5;
+}
+.tw-card[hidden] { display: none; }
+.tw-card.leaving { pointer-events: none; }
+.tw-card-body { overflow: auto; overscroll-behavior: contain; padding: 0.9rem 1rem; }
+.tw-card-body > * { margin: 0; }
+.tw-card-body > .tw-box { padding: 0 0 0 0.8rem; background: none; }
+.tw-card-body > .tw-float figcaption { font-size: 0.85rem; }
+@media print { .tw-card { display: none; } }
+
 .tw-bib li { margin: 0.6rem 0; }
 .tw-bib li:target { background: color-mix(in oklab, var(--accent-soft) 15%, transparent); }
 
